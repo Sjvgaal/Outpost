@@ -26,6 +26,18 @@ export interface Edge {
   order: number;
 }
 
+/**
+ * A legal move from a book position into another book position that is not
+ * stored as an edge: a transposition. Computed on the fly, never saved.
+ */
+export interface TranspositionEdge extends Edge {
+  transposition: true;
+}
+
+export function isTransposition(edge: Edge): edge is TranspositionEdge {
+  return (edge as Partial<TranspositionEdge>).transposition === true;
+}
+
 export interface Analysis {
   id: string;
   fromKey: PositionKey;

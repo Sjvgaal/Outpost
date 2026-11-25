@@ -17,8 +17,12 @@ import {
   setPositionNote,
   setPositionTags,
   traceLine,
+  resolvePath,
+  autoAdvanceEdge,
+  lichessAnalysisUrl,
+  transpositionMoves,
 } from '../../src/core/course';
-import { parseSanLine, positionFromKey } from '../../src/core';
+import { isTransposition, parseSanLine, positionFromKey } from '../../src/core';
 import { addSan, keyAfterSan } from './helpers';
 
 const d4Course = () => createCourse({ title: '1.d4 Repertoire', side: 'white', rootLine: '1.d4' });
@@ -228,5 +232,77 @@ describe('traceLine (notes follow a row board)', () => {
     addSan(c, 'd4 Nf6 c4 e6');
     const t = traceLine(c, rootKey(c), ucis(rootKey(c), 'c4 e6 d4 Nf6'));
     expect(t).toMatchObject({ inBook: true, transposed: true, bookPlies: 0 });
+  });
+});
+
+describe('navigation helpers', () => {
+  it('resolvePath follows book edges and stops at the first unknown move', () => {
+    const c = d4Course();
+    addSan(c, 'Nf6 c4 e6');
+    const r = resolvePath(c, ['g8f6', 'c2c4', 'b7b6', 'e7e6']);
+    expect(r.edges.map((e) => e.san)).toEqual(['Nf6', 'c4']);
+    expect(r.keys).toHaveLength(3);
+  });
+
+  it('autoAdvanceEdge picks the main repertoire move only when the repertoire side is to move', () => {
+    const c = d4Course();
+    addSan(c, 'Nf6 c4');
+    addSan(c, 'Nf6 Nf3');
+    const afterNf6 = keyAfterSan(rootKey(c), 'Nf6');
+    expect(autoAdvanceEdge(c, afterNf6)?.san).toBe('c4');
+    setMainMove(c, afterNf6, 'g1f3');
+    expect(autoAdvanceEdge(c, afterNf6)?.san).toBe('Nf3');
+    expect(autoAdvanceEdge(c, rootKey(c))).toBeUndefined();
+  });
+
+  it('builds a Lichess analysis URL', () => {
+    expect(lichessAnalysisUrl('8/8/8/4k3/8/8/4P3/4K3 w - -')).toBe(
+      'https://lichess.org/analysis/8/8/8/4k3/8/8/4P3/4K3_w_-_-_0_1',
+    );
+  });
+});
+
+describe('transpositions', () => {
+  // 1.d4 d5 2.Nf3 Nf6 is stored; 1.d4 Nf6 2.Nf3 is stored; 2...d5 is not.
+  const setup = () => {
+    const c = d4Course();
+    addSan(c, 'd5 Nf3 Nf6 g3');
+    addSan(c, 'Nf6 Nf3 g6');
+    setPositionNote(c, keyAfterSan(rootKey(c), 'd5 Nf3 Nf6'), 'Grünfeld reversed territory');
+    return c;
+  };
+
+  it('finds legal moves into book positions that are not stored as edges', () => {
+    const c = setup();
+    const k = keyAfterSan(rootKey(c), 'Nf6 Nf3');
+    const t = transpositionMoves(c, k);
+    expect(t.map((e) => e.san)).toEqual(['d5']);
+    expect(t[0]).toMatchObject({ transposition: true, to: keyAfterSan(rootKey(c), 'd5 Nf3 Nf6') });
+    expect(c.positions[t[0]!.to]?.note).toBe('Grünfeld reversed territory');
+    // Stored edges are not repeated.
+    expect(transpositionMoves(c, keyAfterSan(rootKey(c), 'd5 Nf3'))).toEqual([]);
+  });
+
+  it('resolvePath keeps the user move order through a transposition', () => {
+    const c = setup();
+    const line = ucis(rootKey(c), 'Nf6 Nf3 d5 g3');
+    const r = resolvePath(c, line);
+    expect(r.edges.map((e) => e.san)).toEqual(['Nf6', 'Nf3', 'd5', 'g3']);
+    expect(r.edges.map((e) => isTransposition(e))).toEqual([false, false, true, false]);
+    expect(r.keys.at(-1)).toBe(keyAfterSan(rootKey(c), 'd5 Nf3 Nf6 g3'));
+  });
+
+  it('does not follow moves that leave the book', () => {
+    const c = setup();
+    const r = resolvePath(c, ucis(rootKey(c), 'Nf6 Nf3 c5'));
+    expect(r.edges).toHaveLength(2);
+  });
+
+  it('includes castling once, in standard notation', () => {
+    const c = createCourse({ title: 'x', side: 'white', rootLine: 'e4 e5 Nf3 Nc6 Bc4 Bc5' });
+    addSan(c, 'O-O Nf6 d3');
+    addSan(c, 'd3 Nf6');
+    const t = transpositionMoves(c, keyAfterSan(rootKey(c), 'd3 Nf6'));
+    expect(t.map((e) => [e.san, e.uci])).toEqual([['O-O', 'e1g1']]);
   });
 });

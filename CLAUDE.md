@@ -5,6 +5,7 @@ A self-hosted chess opening-repertoire web app (PWA) for desktop and iPad. **Rea
 ## Core ideas you must not break
 - Notes and tags are keyed by the **normalised FEN key**: the first four FEN fields, with the en passant square only when a legal en passant capture exists. Transpositions must share notes. All key logic lives in `frontend/src/core/fen-key.ts` and is unit-tested.
 - A course is a **graph** of positions and moves, not a tree.
+- Transpositions are found, not stored: `transpositionMoves` offers every legal move from the anchor that lands in a book position as a row (badge "transposition"), with that position's notes. `resolvePath` follows such moves, so the URL and breadcrumb keep the user's own move order. Never materialise these as edges automatically; "Add line to course" stores one when the user wants to.
 - On the course page, every row board can be played on. Playing moves on a row never changes the anchor; tapping the row header or notes advances.
 - Smooth but light: chessground animations, Svelte `animate:flip`/`crossfade` for rows, lazy-mounted boards, and respect `prefers-reduced-motion`.
 - Only one Stockfish instance, shared through an engine manager between row analysis, Analyse mode and the Play-vs-computer opponent (play has priority).
@@ -32,8 +33,9 @@ All frontend commands run in `frontend/`:
 - `npm run check` — svelte-check / strict TypeScript
 - `npm run lint` / `npm run format` — ESLint + Prettier check / write
 - `npm run build` — production build into `frontend/dist`
-- `npm run test:e2e` — Playwright (from phase 1)
+- `npm run test:e2e` — Playwright: desktop Chromium + WebKit iPad Pro 11 (one-time: `npx playwright install chromium webkit`)
 - `cd backend && uvicorn app.main:app --reload` (from phase 3)
+- `npx tsx scripts/epub-to-course.ts <unzipped-epub> <out.chessrep.json> --title T --side white --root "1.d4"` — convert a chess book the user owns (New in Chess/Calibre EPUB layout) into a course. Output goes to the git-ignored `/courses/`; books (`*.epub`) and courses made from them are never committed.
 
 ## Core library map (`frontend/src/core`)
 - `fen-key.ts` — normalised position keys
@@ -42,3 +44,8 @@ All frontend commands run in `frontend/`:
 - `course.ts` — graph ops (add/delete/prune, main move, `traceLine` for notes following a row board)
 - `course-file.ts` — `.chessrep.json` serialise/validate
 - `pgn.ts` — PGN export/import. Move notes are written as `{[%move] …}`, tags as `[%tags a,b]`, position tag `critical` as `$5`
+
+## Gotchas found while building
+- chessground caches the board's client rect and only clears it on scroll/window resize. Rows shift as moves are added, so `Board.svelte` clears `state.dom.bounds` on every pointer down; without it taps land on the wrong squares.
+- Svelte 5 props passed as expressions (`id={router.route.id}`) track the whole source object. Wrap such a prop in `$derived` before using it as an effect trigger, or the effect re-runs on every route change (this reloaded the course from IndexedDB and dropped unsaved moves).
+- `CourseSession` keeps the course as a plain object plus a `rev` counter (not a deep `$state` proxy), so core functions and `structuredClone` work directly on it.

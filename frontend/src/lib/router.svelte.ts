@@ -1,0 +1,38 @@
+/**
+ * Tiny hash router. Routes:
+ *   #/                          library
+ *   #/course/<id>               course page at the root
+ *   #/course/<id>/<uci>.<uci>   course page with the anchor after those moves
+ */
+export type Route = { name: 'library' } | { name: 'course'; id: string; path: string[] };
+
+function parse(hash: string): Route {
+  const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  if (parts[0] === 'course' && parts[1]) {
+    return { name: 'course', id: decodeURIComponent(parts[1]), path: parts[2] ? parts[2].split('.') : [] };
+  }
+  return { name: 'library' };
+}
+
+class Router {
+  route = $state<Route>(parse(typeof location !== 'undefined' ? location.hash : ''));
+
+  constructor() {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('hashchange', () => (this.route = parse(location.hash)));
+    }
+  }
+
+  go(hash: string, replace = false): void {
+    if (replace) {
+      history.replaceState(null, '', hash);
+      this.route = parse(hash);
+    } else location.hash = hash;
+  }
+}
+
+export const router = new Router();
+
+export const libraryHref = () => '#/';
+export const courseHref = (id: string, path: readonly string[] = []) =>
+  `#/course/${encodeURIComponent(id)}${path.length ? '/' + path.join('.') : ''}`;

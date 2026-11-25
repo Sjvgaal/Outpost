@@ -13,7 +13,7 @@ export default defineConfig({
   server: { headers: isolationHeaders, host: true },
   preview: { headers: isolationHeaders, host: true },
   test: {
-    include: ['tests/**/*.test.ts'],
+    include: ['tests/core/**/*.test.ts'],
     environment: 'node',
   },
 });

@@ -9,7 +9,7 @@
 import type { Position } from 'chessops/chess';
 import { positionFromFen, positionFromKey, positionKey, type PositionKey } from './fen-key';
 import { moveFromUci, parseSanLine, playLegal, startPosition, type PlayedMove } from './moves';
-import type { Course, CourseSettings, Edge, PositionData, Side } from './types';
+import type { Course, CourseSettings, Edge, PositionData, Side, TranspositionEdge } from './types';
 
 /**
  * Placeholder defaults. The real defaults are an open decision (SPEC §11.1)
@@ -389,4 +389,91 @@ export function duplicateCourse(course: Course, title = `${course.title} (copy)`
   copy.createdAt = ts;
   copy.updatedAt = ts;
   return copy;
+}
+
+export interface ResolvedPath {
+  /**
+   * The moves followed from the root: book edges, or transposition edges (legal
+   * moves into another book position). Stops at the first move that is neither.
+   */
+  edges: Edge[];
+  /** keys[0] is the root; keys[i + 1] is the position after edges[i]. */
+  keys: PositionKey[];
+}
+
+/**
+ * Follow a list of UCI moves from the root (e.g. the anchor path in the URL).
+ * Keeps the user's own move order even where it differs from the stored one.
+ */
+export function resolvePath(course: Course, ucis: readonly string[], book = reachableKeys(course)): ResolvedPath {
+  const keys = [rootKey(course)];
+  const edges: Edge[] = [];
+  for (const uci of ucis) {
+    const from = keys[keys.length - 1]!;
+    const edge = getEdge(course, from, uci) ?? transpositionEdge(course, from, uci, book);
+    if (!edge) break;
+    edges.push(edge);
+    keys.push(edge.to);
+  }
+  return { edges, keys };
+}
+
+/** The move as a transposition edge, if it is legal and leads into the book. */
+export function transpositionEdge(
+  course: Course,
+  fromKey: PositionKey,
+  uci: string,
+  book = reachableKeys(course),
+): TranspositionEdge | undefined {
+  const pos = positionFromKey(fromKey);
+  const move = moveFromUci(pos, uci);
+  if (!move) return undefined;
+  const { played } = playLegal(pos, move);
+  if (!book.has(played.to)) return undefined;
+  return { ...played, note: '', tags: [], main: false, order: Number.MAX_SAFE_INTEGER, transposition: true };
+}
+
+/**
+ * Legal moves from `key` that are not stored as edges but lead into a position
+ * the course covers (it is reached by another move order). Sorted so that
+ * positions with more prepared continuations come first.
+ */
+export function transpositionMoves(
+  course: Course,
+  key: PositionKey,
+  book = reachableKeys(course),
+): TranspositionEdge[] {
+  const pos = positionFromKey(key);
+  const stored = new Set((course.edges[key] ?? []).map((e) => e.uci));
+  const out: TranspositionEdge[] = [];
+  for (const [from, dests] of pos.allDests()) {
+    for (const to of dests) {
+      // Promotions can only transpose as a queen in practice; keep one per square pair.
+      const piece = pos.board.get(from);
+      const promo = piece?.role === 'pawn' && (to >> 3 === 7 || to >> 3 === 0) ? 'queen' : undefined;
+      const { played } = playLegal(pos, promo ? { from, to, promotion: promo } : { from, to });
+      if (stored.has(played.uci) || !book.has(played.to) || played.to === key) continue;
+      if (out.some((e) => e.uci === played.uci)) continue; // castling appears as two dests
+      out.push({ ...played, note: '', tags: [], main: false, order: 0, transposition: true });
+    }
+  }
+  const depth = (k: PositionKey) => course.edges[k]?.length ?? 0;
+  out.sort((a, b) => depth(b.to) - depth(a.to) || a.san.localeCompare(b.san));
+  out.forEach((e, i) => (e.order = 1_000_000 + i));
+  return out;
+}
+
+/**
+ * The repertoire move to auto-advance through after advancing to `key`: the
+ * main (or only) book move, if the repertoire side is to move there.
+ */
+export function autoAdvanceEdge(course: Course, key: PositionKey): Edge | undefined {
+  const turn = key.split(' ')[1] === 'b' ? 'black' : 'white';
+  if (turn !== course.side) return undefined;
+  return mainEdge(course, key);
+}
+
+/** Lichess analysis board URL for a position. */
+export function lichessAnalysisUrl(key: PositionKey): string {
+  return `https://lichess.org/analysis/${key.replace(/ /g, '_')}_0_1`;
 }

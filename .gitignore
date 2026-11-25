@@ -11,3 +11,7 @@ data/
 test-results/
 playwright-report/
 .DS_Store
+
+# Personal material: books you own and courses made from them
+*.epub
+/courses/

@@ -32,3 +32,81 @@ body {
   background: var(--bg);
   color: var(--fg);
 }
+
+/* ---- controls ---- */
+button,
+.button {
+  font: inherit;
+  font-size: 0.92rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  padding: 0 0.9rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--fg);
+  cursor: pointer;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+button.small {
+  min-height: 36px;
+  padding: 0 0.6rem;
+  font-size: 0.85rem;
+}
+.icon {
+  min-width: 44px;
+  padding: 0;
+  font-size: 1.15rem;
+}
+button.danger {
+  color: #c53030;
+}
+button.danger-fill {
+  background: #c53030;
+  border-color: #c53030;
+  color: #fff;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.field small {
+  color: var(--muted);
+}
+input:not([type='radio'], [type='checkbox']),
+select {
+  font: inherit;
+  min-height: 44px;
+  padding: 0 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+}
+input[type='checkbox'],
+input[type='radio'] {
+  width: 1.2rem;
+  height: 1.2rem;
+  accent-color: var(--accent);
+}
+@media (hover: hover) {
+  button:not(:disabled):hover {
+    filter: brightness(0.97);
+  }
+}
