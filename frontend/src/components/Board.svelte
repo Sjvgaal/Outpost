@@ -24,6 +24,8 @@
     lazyMount?: boolean;
     onmove?: (orig: Key, dest: Key) => void;
     testid?: string;
+    /** Change to force the board back to `fen` (e.g. after a move the trainer rejects). */
+    resetToken?: number;
   }
 
   let {
@@ -39,6 +41,7 @@
     lazyMount = true,
     onmove,
     testid,
+    resetToken = 0,
   }: Props = $props();
 
   let el: HTMLDivElement | undefined = $state();
@@ -79,7 +82,7 @@
    */
   function signature(): string {
     const d = !viewOnly && dests ? [...dests].map(([k, v]) => k + v.join('')).join(',') : '';
-    return [fen, orientation, turnColor, lastMove?.join(''), check, viewOnly, coordinates, d].join('|');
+    return [fen, orientation, turnColor, lastMove?.join(''), check, viewOnly, coordinates, d, resetToken].join('|');
   }
 
   let applied = '';

@@ -5,6 +5,7 @@
  */
 import type { Course, Cover, Side } from '../core/types';
 import type { GameAccount, GameRecord, GamesPeriod, Speed } from '../core/games';
+import type { Card } from '../core/srs';
 
 export interface CourseSummary {
   id: string;
@@ -83,4 +84,8 @@ export interface Storage {
   /** Games, optionally only those where you played `color`. */
   listGames(color?: Side): Promise<GameRecord[]>;
   countGames(accountId: string): Promise<number>;
+  /** Trainer cards of a course (kept apart from the course; never exported). */
+  getCards(courseId: string): Promise<Record<string, Card>>;
+  /** Store updated cards (merged per card, later edit wins) and queue them for sync. */
+  putCards(courseId: string, cards: Card[]): Promise<void>;
 }

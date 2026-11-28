@@ -18,6 +18,11 @@ CREATE TABLE IF NOT EXISTS courses (
   updated_at REAL NOT NULL,
   deleted INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS training (
+  course_id TEXT PRIMARY KEY,
+  cards TEXT NOT NULL,
+  revision INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS explorer_cache (
   key TEXT PRIMARY KEY,
   fetched_at REAL NOT NULL,
@@ -62,6 +67,22 @@ class Database:
             "ON CONFLICT(id) DO UPDATE SET json=excluded.json, stamps=excluded.stamps, revision=excluded.revision, "
             "updated_at=excluded.updated_at, deleted=excluded.deleted",
             (cid, json.dumps(course, separators=(",", ":")), json.dumps(stamps), revision, time.time(), int(deleted)),
+        )
+
+    # -------------------------------------------------------------- trainer cards
+
+    def list_training(self) -> list[dict[str, Any]]:
+        rows = self.conn.execute("SELECT course_id, revision FROM training").fetchall()
+        return [{"courseId": cid, "revision": rev} for cid, rev in rows]
+
+    def get_training(self, cid: str) -> tuple[dict[str, Any], int]:
+        row = self.conn.execute("SELECT cards, revision FROM training WHERE course_id = ?", (cid,)).fetchone()
+        return (json.loads(row[0]), row[1]) if row else ({}, 0)
+
+    def save_training(self, cid: str, cards: dict[str, Any], revision: int) -> None:
+        self.conn.execute(
+            "INSERT OR REPLACE INTO training (course_id, cards, revision) VALUES (?, ?, ?)",
+            (cid, json.dumps(cards, separators=(",", ":")), revision),
         )
 
     # -------------------------------------------------------------- explorer cache

@@ -10,6 +10,7 @@
  * stays in 'local' mode and does nothing.
  */
 import { applyOps, diffCourse } from '../core/sync-ops';
+import { mergeCards } from '../core/srs';
 import { cloneCourse } from '../core/course';
 import type { Course } from '../core/types';
 import { api, ApiError } from './server';
@@ -116,6 +117,14 @@ export class SyncEngine {
     this.timer = setTimeout(() => void this.syncAll(), FLUSH_DELAY);
   }
 
+  /** Trainer cards changed: send them soon. */
+  markTrainingDirty(): void {
+    this.beginChange();
+    if (!this.serverMode || this.status === 'login') return;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.syncAll(), FLUSH_DELAY);
+  }
+
   /** Called before anything else when a course is deleted, so the badge never says "Synced" too early. */
   beginChange(): void {
     if (this.serverMode && (this.status === 'synced' || this.status === 'error')) this.status = 'pending';
@@ -195,6 +204,8 @@ export class SyncEngine {
           await this.adopt(remote.course, remote.revision);
         });
       }
+      // 4. Trainer cards: push ours, pull newer ones (later edit wins per card).
+      await this.syncTraining();
       this.status = this.dirty.size || (await this.local.pendingDeletes()).length ? 'pending' : 'synced';
       this.lastError = '';
     } catch (e) {
@@ -245,6 +256,35 @@ export class SyncEngine {
       this.watchers.get(id)?.replace(cloneCourse(merged));
       this.version++;
     });
+  }
+
+  private async syncTraining(): Promise<void> {
+    for (const doc of await this.local.listTraining()) {
+      if (!doc.pending.length) continue;
+      const sent = doc.pending.map((k) => doc.cards[k]).filter((c) => !!c);
+      const res = await api.trainingPatch(doc.courseId, sent);
+      await this.lock(`training:${doc.courseId}`, async () => {
+        const now = await this.local.getTraining(doc.courseId);
+        const sentAt = new Map(sent.map((c) => [c.key, c.updatedAt]));
+        now.cards = mergeCards(res.cards, now.cards);
+        // Keep cards that changed again while the request was in flight.
+        now.pending = now.pending.filter((k) => sentAt.get(k) !== now.cards[k]?.updatedAt);
+        now.revision = res.revision;
+        await this.local.putTraining(now);
+      });
+    }
+    const local = new Map((await this.local.listTraining()).map((d) => [d.courseId, d]));
+    for (const entry of await api.trainingList()) {
+      if ((local.get(entry.courseId)?.revision ?? 0) >= entry.revision) continue;
+      const res = await api.trainingGet(entry.courseId);
+      await this.lock(`training:${entry.courseId}`, async () => {
+        const now = await this.local.getTraining(entry.courseId);
+        now.cards = mergeCards(res.cards, now.cards);
+        now.revision = res.revision;
+        await this.local.putTraining(now);
+      });
+      this.version++;
+    }
   }
 
   private async adopt(course: Course, revision: number): Promise<void> {

@@ -206,3 +206,47 @@ def test_secrets_can_come_from_files(tmp_path, monkeypatch):
     s = load_settings()
     assert verify_password("from a file", s.password_hash)
     assert s.lichess_token == "lip_secret"
+
+
+# ------------------------------------------------------------------ trainer cards
+
+
+def card(key, updated, reps=1):
+    return {
+        "key": key,
+        "due": "2026-12-02T00:00:00Z",
+        "interval": 1,
+        "ease": 2.5,
+        "reps": reps,
+        "lapses": 0,
+        "updatedAt": updated,
+    }
+
+
+def test_training_cards_merge_later_edit_wins(client):
+    assert client.get("/api/training").json() == []
+    r = client.patch(
+        "/api/training/c1", json={"cards": [card("A", "2026-12-01T10:00:00Z"), card("B", "2026-12-01T10:00:00Z")]}
+    )
+    assert r.json()["revision"] == 1
+    # A newer review of A from the iPad, and a stale one of B from an offline desktop.
+    r = client.patch(
+        "/api/training/c1",
+        json={"cards": [card("A", "2026-12-01T12:00:00Z", reps=2), card("B", "2026-12-01T09:00:00Z", reps=7)]},
+    )
+    cards = r.json()["cards"]
+    assert cards["A"]["reps"] == 2 and cards["B"]["reps"] == 1 and r.json()["revision"] == 2
+    # Nothing new: the revision stays.
+    assert (
+        client.patch("/api/training/c1", json={"cards": [card("B", "2026-12-01T09:00:00Z", reps=7)]}).json()["revision"]
+        == 2
+    )
+    assert client.get("/api/training").json() == [{"courseId": "c1", "revision": 2}]
+
+
+def test_training_rejects_bad_cards(client):
+    assert client.patch("/api/training/c1", json={"cards": [{"key": "A"}]}).status_code == 400
+
+
+def test_training_needs_login(make_client):
+    assert make_client().get("/api/training").status_code == 401

@@ -2,6 +2,7 @@
   import Library from './routes/Library.svelte';
   import Course from './routes/Course.svelte';
   import Games from './routes/Games.svelte';
+  import Trainer from './routes/Trainer.svelte';
   import { finishLichessLogin } from './games/accounts';
   import Login from './routes/Login.svelte';
   import { sync } from './storage';
@@ -21,6 +22,10 @@
 {:else if router.route.name === 'course'}
   {#key router.route.id}
     <Course id={router.route.id} path={router.route.path} />
+  {/key}
+{:else if router.route.name === 'train'}
+  {#key router.route.id + router.route.path.join('.')}
+    <Trainer id={router.route.id} path={router.route.path} />
   {/key}
 {:else if router.route.name === 'games'}
   <Games />

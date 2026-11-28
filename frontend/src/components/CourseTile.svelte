@@ -5,14 +5,16 @@
 <script lang="ts">
   import Board from './Board.svelte';
   import { keyToFen } from '../core/fen-key';
-  import { courseHref } from '../lib/router.svelte';
+  import { courseHref, trainHref } from '../lib/router.svelte';
   import type { CourseSummary } from '../storage';
 
   interface Props {
     course: CourseSummary;
+    /** Trainer cards due now. */
+    due?: number;
     onaction: (action: TileAction, course: CourseSummary) => void;
   }
-  let { course, onaction }: Props = $props();
+  let { course, onaction, due = 0 }: Props = $props();
   let menu: HTMLDetailsElement | undefined = $state();
 
   function act(a: TileAction) {
@@ -47,11 +49,15 @@
       <span class="side {course.side}">{course.side === 'white' ? 'White' : 'Black'}</span>
       <span>{course.positions} position{course.positions === 1 ? '' : 's'}</span>
     </div>
-    <div class="meta">{relative(course.lastStudiedAt)}</div>
+    <div class="meta">
+      {relative(course.lastStudiedAt)}
+      {#if due > 0}<a class="due" href={trainHref(course.id)} data-testid="tile-due">{due} due</a>{/if}
+    </div>
   </div>
   <details class="menu" bind:this={menu}>
     <summary class="button icon" aria-label="Course menu" data-testid="tile-menu">⋯</summary>
     <div class="menu-body">
+      <a class="button" href={trainHref(course.id)}>Train</a>
       <button onclick={() => act('rename')}>Rename</button>
       <button onclick={() => act('cover')}>Change cover…</button>
       {#if course.cover}<button onclick={() => act('cover-reset')}>Use board as cover</button>{/if}
@@ -108,6 +114,15 @@
     color: var(--muted);
     font-size: 0.85rem;
   }
+  .due {
+    margin-left: auto;
+    background: #b7791f;
+    color: #fff;
+    border-radius: 999px;
+    padding: 0 0.5rem;
+    text-decoration: none;
+    font-size: 0.8rem;
+  }
   .side {
     padding: 0 0.45rem;
     border-radius: 4px;
@@ -146,6 +161,7 @@
     min-width: 13rem;
     box-shadow: 0 8px 28px rgb(0 0 0 / 0.2);
   }
+  .menu-body .button,
   .menu-body button {
     border: none;
     background: none;

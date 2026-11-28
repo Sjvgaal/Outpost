@@ -47,6 +47,11 @@ All frontend commands run in `frontend/`:
 - All writes of one course go through `sync.lock(id)`; the open page saves with `saveCourse` (snapshot taken inside the lock) and `CourseSession.receive` replays unsaved edits on top of newer versions. Never write a course to IndexedDB outside this path.
 - The sync badge must turn "pending" synchronously on any edit or delete (`markDirty` / `beginChange`), or users (and tests) see "Synced" before anything was sent.
 
+## Move trainer (phase 4, `#/train/<id>/<path>`)
+- One card per position where the course side must move (`core/trainer.ts` `cardPositions`), keyed by position key like notes, so transpositions share a card. Any book move is accepted; the main move is named if another was played.
+- SM-2 scheduling in `core/srs.ts`: first try = good, second try = hard, answer shown = again; at `critical` positions with a note the plan is asked first and its self-grade counts (`worse`). Practice mode never reschedules.
+- Opponent replies are book moves weighted by `pressure` (due cards, lapses, new cards below). Cards live in the `training` store, are never exported (SPEC §11.4) and sync per card, later `updatedAt` wins (`mergeCards`, mirrored by `merge_cards` in the backend).
+
 ## Your games (`#/games`, SPEC §3.5, pulled forward before phases 3 and 4)
 - Accounts and games live in IndexedDB (`accounts`, `games` stores, DB version 2). Several accounts per site are allowed.
 - Lichess: NDJSON export streamed oldest-first from `lichessSince`, so syncs resume. Optional "Log in with Lichess" (OAuth PKCE, client id `chessrep`, no scopes) raises the rate from 20 to 60 games/s; the user token stays on the device. PKCE uses the pure-JS SHA-256 in `core/sha256.ts` because `crypto.subtle` is missing on plain-HTTP LAN.

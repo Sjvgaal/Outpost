@@ -29,8 +29,18 @@
   let renameTitle = $state('');
   let deleting = $state<CourseSummary | undefined>();
 
+  /** Trainer cards due now, per course. */
+  let due = $state<Record<string, number>>({});
+
   async function refresh() {
     courses = await storage.listCourses();
+    const now = new Date().toISOString();
+    const entries = await Promise.all(
+      courses.map(
+        async (c) => [c.id, Object.values(await storage.getCards(c.id)).filter((k) => k.due <= now).length] as const,
+      ),
+    );
+    due = Object.fromEntries(entries);
   }
   // Reload when sync brings in changes from other devices.
   $effect(() => {
@@ -182,7 +192,7 @@
     <div class="grid">
       {#each courses as c (c.id)}
         <div animate:flip={{ duration: ms(250) }} in:scale={{ start: 0.96, duration: ms(200) }}>
-          <CourseTile course={c} {onaction} />
+          <CourseTile course={c} {onaction} due={due[c.id] ?? 0} />
         </div>
       {/each}
     </div>

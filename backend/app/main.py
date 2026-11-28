@@ -37,6 +37,25 @@ class PatchBody(BaseModel):
     ops: list[dict[str, Any]]
 
 
+class TrainingBody(BaseModel):
+    cards: list[dict[str, Any]]
+
+
+def merge_cards(current: dict[str, Any], incoming: list[dict[str, Any]]) -> bool:
+    """Per card, the later edit (updatedAt) wins; ties go to the incoming card. Mirrors mergeCards in core/srs.ts."""
+    changed = False
+    for card in incoming:
+        key, updated = card.get("key"), card.get("updatedAt")
+        if not isinstance(key, str) or not isinstance(updated, str) or not isinstance(card.get("due"), str):
+            raise ValueError("card needs key, due and updatedAt")  # noqa: TRY004 -- malformed input is HTTP 400
+        mine = current.get(key)
+        if mine is None or updated >= mine.get("updatedAt", ""):
+            if mine != card:
+                changed = True
+            current[key] = card
+    return changed
+
+
 def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
@@ -158,6 +177,29 @@ def create_app(settings: Settings | None = None, explorer_client: httpx.AsyncCli
             if row and not row[3]:
                 # Keep a tombstone so other devices delete it too.
                 db.save(cid, {"id": cid, "deleted": True}, {}, row[2] + 1, deleted=True)
+
+    # ---------------------------------------------------------------- trainer cards
+
+    @app.get("/api/training", dependencies=[Depends(require_auth)])
+    def list_training() -> list[dict[str, Any]]:
+        return db.list_training()
+
+    @app.get("/api/training/{cid}", dependencies=[Depends(require_auth)])
+    def get_training(cid: str) -> dict[str, Any]:
+        cards, revision = db.get_training(cid)
+        return {"cards": cards, "revision": revision}
+
+    @app.patch("/api/training/{cid}", dependencies=[Depends(require_auth)])
+    def patch_training(cid: str, body: TrainingBody) -> dict[str, Any]:
+        with db.lock:
+            cards, revision = db.get_training(cid)
+            try:
+                if merge_cards(cards, body.cards):
+                    revision += 1
+                    db.save_training(cid, cards, revision)
+            except ValueError as e:
+                raise HTTPException(status_code=400, detail=str(e)) from e
+            return {"cards": cards, "revision": revision}
 
     # ---------------------------------------------------------------- explorer
 

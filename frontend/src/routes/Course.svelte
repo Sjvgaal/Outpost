@@ -19,7 +19,7 @@
   import { courseHref, libraryHref, router } from '../lib/router.svelte';
   import { prefs } from '../lib/prefs.svelte';
   import { ms } from '../lib/motion';
-  import { storage } from '../storage';
+  import { storage, sync } from '../storage';
   import {
     autoAdvanceEdge,
     edgesFrom,
@@ -36,7 +36,9 @@
   import { buildRows, type ExplorerData } from '../core/explorer';
   import { analyseGames, filterGames, periodLabel, scorePct, type CourseGames } from '../core/games';
   import { myGames } from '../games/my-games.svelte';
-  import { gamesHref } from '../lib/router.svelte';
+  import { gamesHref, trainHref } from '../lib/router.svelte';
+  import { counts as trainerCounts } from '../core/trainer';
+  import type { Card } from '../core/srs';
   import { explorer } from '../explorer/client.svelte';
 
   interface Props {
@@ -79,6 +81,19 @@
   onDestroy(() => {
     void session?.flush();
     session?.close();
+  });
+
+  /** Trainer cards, for the due/new counts on the Train button. */
+  let cards = $state.raw<Record<string, Card>>({});
+  $effect(() => {
+    const cid = courseId;
+    void sync.version; // cards may arrive from another device
+    void storage.getCards(cid).then((c) => (cards = c));
+  });
+  const train = $derived.by(() => {
+    if (!session || !view) return undefined;
+    void session.rev;
+    return trainerCounts(session.course, view.anchorKey, cards, new Date());
   });
 
   /** Your own games compared with this course (see My games). */
@@ -282,6 +297,16 @@
         {session.saving === 'saved' ? 'Saved' : session.saving === 'pending' ? 'Saving…' : 'Not saved'}
       </span>
       <button class="icon" onclick={() => (flipped = !flipped)} aria-label="Flip boards" title="Flip boards">⇅</button>
+      {#if train && train.total > 0}
+        <a
+          class="button train"
+          href={trainHref(id, view.validPath)}
+          title="Train the moves from this position"
+          data-testid="train-button"
+        >
+          Train{#if train.due + train.fresh > 0}<span class="count">{train.due} due · {train.fresh} new</span>{/if}
+        </a>
+      {/if}
       <button
         class="engine-toggle"
         class:on={prefs.value.engine}
@@ -590,6 +615,15 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .train {
+    font-size: 0.85rem;
+    padding: 0 0.7rem;
+    gap: 0.4rem;
+  }
+  .train .count {
+    font-size: 0.75rem;
+    color: var(--muted);
   }
   .engine-toggle {
     font-size: 0.85rem;

@@ -149,3 +149,28 @@ test('deleting a course on one device removes it on the other', async ({ browser
   await ipad.reload();
   await expect(tile(ipad)).toHaveCount(0);
 });
+
+test('trainer progress made on one device shows on the other', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const title = unique('Train');
+  const desktop = await device(browser, contexts);
+  await createCourse(desktop, title); // two positions to know: after 1...d5 (c4) and 1...Nf6 (c4)
+  await expect(desktop.getByTestId('train-button')).toContainText('0 due · 2 new');
+
+  await desktop.getByTestId('train-button').click();
+  await desktop.getByTestId('trainer-start').click();
+  const board = desktop.getByTestId('trainer-board');
+  for (let i = 0; i < 40; i++) {
+    if (await desktop.getByTestId('trainer-done').isVisible()) break;
+    if (await desktop.getByTestId('trainer-prompt').isVisible()) await play(board, ['c2c4']);
+    else if (await desktop.getByTestId('trainer-continue').isVisible())
+      await desktop.getByTestId('trainer-continue').click();
+    else await desktop.waitForTimeout(250);
+  }
+  await expect(desktop.getByTestId('trainer-summary')).toContainText('2 reviewed');
+  await expect(desktop.getByTestId('sync-badge')).toHaveAttribute('data-status', 'synced', { timeout: 15_000 });
+
+  const ipad = await device(browser, contexts);
+  await openCourse(ipad, title);
+  await expect(ipad.getByTestId('train-button')).toContainText(/^Train$/);
+});

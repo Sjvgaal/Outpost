@@ -1,6 +1,7 @@
 /** Client for the chessrep backend (phase 3). Only the sync engine uses it. */
 import type { Course } from '../core/types';
 import type { SyncOp } from '../core/sync-ops';
+import type { Card } from '../core/srs';
 
 export class ApiError extends Error {
   constructor(
@@ -59,4 +60,11 @@ export const api = {
     call<ServerCourse>('PUT', `/api/courses/${encodeURIComponent(course.id)}`, { course, ts }),
   patch: (id: string, ops: SyncOp[]) => call<ServerCourse>('PATCH', `/api/courses/${encodeURIComponent(id)}`, { ops }),
   remove: (id: string) => call<void>('DELETE', `/api/courses/${encodeURIComponent(id)}`),
+  trainingList: () => call<{ courseId: string; revision: number }[]>('GET', '/api/training'),
+  trainingGet: (courseId: string) =>
+    call<{ cards: Record<string, Card>; revision: number }>('GET', `/api/training/${encodeURIComponent(courseId)}`),
+  trainingPatch: (courseId: string, cards: Card[]) =>
+    call<{ cards: Record<string, Card>; revision: number }>('PATCH', `/api/training/${encodeURIComponent(courseId)}`, {
+      cards,
+    }),
 };

@@ -3,6 +3,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { positionCount, rootKey } from '../core/course';
 import type { Course, Side } from '../core/types';
 import type { GameAccount, GameRecord } from '../core/games';
+import { mergeCards, type Card } from '../core/srs';
 import { DEFAULT_PREFS, type CourseSummary, type ExplorerCacheEntry, type Prefs, type Storage } from './storage';
 
 interface ChessrepDB extends DBSchema {
@@ -11,14 +12,23 @@ interface ChessrepDB extends DBSchema {
   prefs: { key: string; value: Prefs };
   /** Phase 2: key + database + parameters → response. */
   explorerCache: { key: string; value: ExplorerCacheEntry };
-  /** Phase 4: per course and edge SRS state. */
-  training: { key: string; value: unknown };
+  /** Trainer cards per course (out-of-line key: the course id). */
+  training: { key: string; value: LocalTraining };
   accounts: { key: string; value: GameAccount };
   /** Sync: the last version of each course the server confirmed. */
   syncBase: { key: string; value: SyncBase };
   /** Sync: small key-value state (course deletions still to send). */
   syncMeta: { key: string; value: unknown };
   games: { key: string; value: GameRecord; indexes: { accountId: string; myColor: string } };
+}
+
+export interface LocalTraining {
+  courseId: string;
+  cards: Record<string, Card>;
+  /** Card keys changed here since the last sync. */
+  pending: string[];
+  /** Last server revision merged in. */
+  revision: number;
 }
 
 export interface SyncBase {
@@ -173,5 +183,34 @@ export class LocalStorageAdapter implements Storage {
 
   async setPendingDeletes(ids: string[]): Promise<void> {
     await (await this.db).put('syncMeta', ids, 'pendingDeletes');
+  }
+
+  // -------------------------------------------------------------- trainer
+
+  async getTraining(courseId: string): Promise<LocalTraining> {
+    return (await (await this.db).get('training', courseId)) ?? { courseId, cards: {}, pending: [], revision: 0 };
+  }
+
+  async putTraining(doc: LocalTraining): Promise<void> {
+    await (await this.db).put('training', doc, doc.courseId);
+  }
+
+  async listTraining(): Promise<LocalTraining[]> {
+    return (await this.db).getAll('training');
+  }
+
+  async deleteTraining(courseId: string): Promise<void> {
+    await (await this.db).delete('training', courseId);
+  }
+
+  async getCards(courseId: string): Promise<Record<string, Card>> {
+    return (await this.getTraining(courseId)).cards;
+  }
+
+  async putCards(courseId: string, cards: Card[]): Promise<void> {
+    const doc = await this.getTraining(courseId);
+    doc.cards = mergeCards(doc.cards, Object.fromEntries(cards.map((c) => [c.key, c])));
+    doc.pending = [...new Set([...doc.pending, ...cards.map((c) => c.key)])];
+    await this.putTraining(doc);
   }
 }
