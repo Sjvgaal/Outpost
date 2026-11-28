@@ -23,6 +23,11 @@
   import { positionFromKey, turnOfKey, type PositionKey } from '../core/fen-key';
   import { formatSanLine } from '../core/moves';
   import { isTransposition, type Edge } from '../core/types';
+  import { isGap, type ExplorerData, type ExplorerMove } from '../core/explorer';
+  import EngineLines from './EngineLines.svelte';
+  import { engine, type Analysis } from '../engine/manager.svelte';
+  import { keyToFen } from '../core/fen-key';
+  import type { FocusRequest } from '../lib/focus';
 
   interface Props {
     session: CourseSession;
@@ -37,12 +42,40 @@
     showArrows: boolean;
     onadvance?: (edge: Edge) => void;
     ongohere?: (path: string[]) => void;
+    /** Explorer stats for this row's move, and the anchor's explorer data. */
+    stats?: ExplorerMove | undefined;
+    explorer?: ExplorerData | undefined;
+    /** Open the focused view (Analyse / Play vs computer). */
+    onfocus?: (req: FocusRequest) => void;
+    /** This row owns the engine (the last row touched) and the engine is on. */
+    analyse?: boolean;
+    onactivate?: () => void;
     /** The stored line that reaches a book position (for transposition rows). */
     lineTo?: (key: PositionKey) => string;
   }
 
-  let { session, anchorKey, anchorPath, anchorPly, edge, orientation, showArrows, onadvance, ongohere, lineTo }: Props =
-    $props();
+  let {
+    session,
+    anchorKey,
+    anchorPath,
+    anchorPly,
+    edge,
+    stats,
+    explorer,
+    orientation,
+    showArrows,
+    onadvance,
+    ongohere,
+    lineTo,
+    analyse = false,
+    onactivate,
+    onfocus,
+  }: Props = $props();
+
+  /** A popular move that is not in the repertoire (gap finder). */
+  const gap = $derived(!!edge && isGap(edge));
+  const share = $derived(stats && explorer && explorer.total ? stats.total / explorer.total : undefined);
+  const pct = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)}%` : '0%');
 
   /** This row's move is not stored from the anchor but leads into a covered position. */
   const isTp = $derived(!!edge && isTransposition(edge));
@@ -90,7 +123,7 @@
     void session.rev;
     return edge ? edgesFrom(session.course, edge.to).length : 0;
   });
-  const isRepertoireMove = $derived(!!edge && !isTp && turnOfKey(anchorKey) === course.side);
+  const isRepertoireMove = $derived(!!edge && !isTp && !gap && turnOfKey(anchorKey) === course.side);
   const edgeTags = $derived.by(() => {
     void session.rev;
     return edge ? (session.course.positions[edge.to]?.tags ?? []) : [];
@@ -117,6 +150,38 @@
     cursor = moves.length;
   }
 
+  // Engine: analyse the position on this row's board while this row is active.
+  const fen = $derived(keyToFen(curKey, 0, Math.floor((anchorPly + fullLine.length) / 2) + 1));
+  let analysis = $state<Analysis | undefined>();
+  $effect(() => {
+    if (!analyse) {
+      analysis = undefined;
+      return;
+    }
+    const h = engine.analyse('row', fen, { multiPv: 3 }, (a) => (analysis = a));
+    return () => h.stop();
+  });
+
+  /** The last book position along this row's line, and the moves after it. */
+  function fromBook(): { startFen: string; line: string[] } {
+    const i = steps.findLastIndex((s) => s.inBook);
+    const startKey = i >= 0 ? steps[i]!.played.to : anchorKey;
+    const bookPly = anchorPly + i + 1;
+    return { startFen: keyToFen(startKey, 0, Math.floor(bookPly / 2) + 1), line: fullLine.slice(i + 1) };
+  }
+  const openAnalyse = () => onfocus?.({ kind: 'analyse', ...fromBook() });
+  const openPlay = () => onfocus?.({ kind: 'play', ...fromBook() });
+
+  const savedAnalyses = $derived.by(() => {
+    void session.rev;
+    return edge ? session.course.analyses.filter((a) => a.fromKey === edge.to) : [];
+  });
+
+  function playLine(ucis: string[]) {
+    moves = [...moves.slice(0, cursor), ...ucis];
+    cursor = moves.length;
+  }
+
   const undo = () => (cursor = Math.max(0, cursor - 1));
   const redo = () => (cursor = Math.min(moves.length, cursor + 1));
   const reset = () => {
@@ -126,7 +191,7 @@
   const jumpTo = (i: number) => (cursor = i);
 
   function advance() {
-    if (edge) onadvance?.(edge);
+    if (edge && !gap) onadvance?.(edge);
   }
 
   function addToCourse() {
@@ -160,8 +225,10 @@
 </script>
 
 <article
+  onpointerupcapture={() => onactivate?.()}
   class="row"
   class:scratch={!edge}
+  class:gap
   data-testid={edge ? 'row' : 'new-move-row'}
   data-san={edge?.san}
   data-key={curKey}
@@ -188,7 +255,7 @@
         <button class="move" onclick={(e) => (stop(e), advance())} data-testid="row-header">
           <span class="san">{moveLabel}</span>
           {#if repliesCount}<span class="muted">{repliesCount} {repliesCount === 1 ? 'reply' : 'replies'}</span>{/if}
-          <span class="go" aria-hidden="true">→</span>
+          {#if !gap}<span class="go" aria-hidden="true">→</span>{/if}
         </button>
         {#if isRepertoireMove}
           {#if edge.main}
@@ -202,11 +269,53 @@
         {#if isTp}
           <span class="badge transposed" data-testid="transposition">transposition</span>
         {/if}
+        {#if gap}
+          <span class="badge gap-badge" data-testid="gap">not in repertoire</span>
+        {/if}
         {#each edgeTags as t (t)}<span class="badge tag">{t}</span>{/each}
       {:else}
         <span class="move static"><span class="san">{moveLabel}</span></span>
       {/if}
     </div>
+    {#if savedAnalyses.length}
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+      <div class="chips-row" onclick={stop}>
+        {#each savedAnalyses as a (a.id)}
+          <button
+            class="badge analysis-chip"
+            onclick={() => onfocus?.({ kind: 'analyse', startFen: '', line: [], saved: a })}
+            data-testid="analysis-chip"
+          >
+            📈 {a.title || 'analysis'}
+          </button>
+        {/each}
+      </div>
+    {/if}
+    {#if stats && explorer}
+      <div class="stats" data-testid="row-stats">
+        <span>
+          {stats.total.toLocaleString()} games{share !== undefined ? ` · ${pct(stats.total, explorer.total)}` : ''}
+        </span>
+        <span
+          class="wdl"
+          aria-label="White {pct(stats.white, stats.total)}, draws {pct(stats.draws, stats.total)}, Black {pct(
+            stats.black,
+            stats.total,
+          )}"
+        >
+          <span class="w" style:flex-grow={stats.white}>
+            {stats.white / stats.total > 0.12 ? pct(stats.white, stats.total) : ''}
+          </span>
+          <span class="d" style:flex-grow={stats.draws}>
+            {stats.draws / stats.total > 0.12 ? pct(stats.draws, stats.total) : ''}
+          </span>
+          <span class="b" style:flex-grow={stats.black}>
+            {stats.black / stats.total > 0.12 ? pct(stats.black, stats.total) : ''}
+          </span>
+        </span>
+        <span class="db">{explorer.db === 'masters' ? 'Masters' : 'Lichess'}</span>
+      </div>
+    {/if}
     {#if tpLine}
       <p class="tp-line" data-testid="transposes-to">Same position as <strong>{tpLine}</strong></p>
     {/if}
@@ -256,14 +365,24 @@
       <div class="oob" onclick={stop} data-testid="out-of-book">
         <strong>{outOfBookAfter ? `Out of book after ${outOfBookAfter}` : 'Out of book'}</strong>
         <div class="playon">
-          <button disabled title="Arrives in phase 2">Analyse</button>
-          <button disabled title="Arrives in phase 2">Play vs computer</button>
+          <button onclick={openAnalyse} data-testid="oob-analyse">Analyse</button>
+          <button onclick={openPlay} data-testid="oob-play">Play vs computer</button>
           <a class="button" href={lichessAnalysisUrl(curKey)} target="_blank" rel="noopener">Open in Lichess ↗</a>
         </div>
       </div>
       {#if positionData?.note}
         <NoteEditor label="Last book position" value={positionData.note} readonly dimmed />
       {/if}
+    {/if}
+
+    {#if analyse}
+      <EngineLines
+        {analysis}
+        {fen}
+        loading={engine.status === 'loading'}
+        engineName={engine.flavor}
+        onplay={playLine}
+      />
     {/if}
 
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -283,7 +402,9 @@
       </button>
       <button onclick={addToCourse} disabled={!canAdd} data-testid="add-line">Add line to course</button>
       <button onclick={goHere} disabled={!trace.inBook || fullLine.length === 0} data-testid="go-here">Go here</button>
-      {#if edge && !isTp}
+      <button onclick={openAnalyse} data-testid="row-analyse">Analyse</button>
+      <button onclick={openPlay} data-testid="row-play">Play</button>
+      {#if edge && !isTp && !gap}
         <button class="danger icon" onclick={remove} aria-label="Delete move" title="Delete move">🗑</button>
       {/if}
     </div>
@@ -331,6 +452,7 @@
   }
   .move {
     display: flex;
+    justify-content: flex-start;
     align-items: baseline;
     gap: 0.6rem;
     font: inherit;
@@ -386,6 +508,69 @@
     background: #6b46c1;
     border-color: #6b46c1;
     color: white;
+  }
+  .chips-row {
+    display: flex;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+    cursor: default;
+  }
+  .analysis-chip {
+    border-color: #2b6cb0;
+    color: #2b6cb0;
+  }
+  .row.gap {
+    opacity: 0.62;
+    transition: opacity 0.2s;
+  }
+  .row.gap:focus-within,
+  .row.gap:hover {
+    opacity: 1;
+  }
+  .row.gap .notes-col {
+    cursor: default;
+  }
+  .gap-badge {
+    border-style: dashed;
+  }
+  .stats {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-top: -0.3rem;
+  }
+  .wdl {
+    display: flex;
+    flex: 1;
+    max-width: 16rem;
+    height: 1.1rem;
+    border-radius: 4px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    font-size: 0.7rem;
+    line-height: 1.1rem;
+  }
+  .wdl > span {
+    flex-basis: 0;
+    text-align: center;
+    overflow: hidden;
+  }
+  .wdl .w {
+    background: #f4f4f4;
+    color: #333;
+  }
+  .wdl .d {
+    background: #a0a4a8;
+    color: #fff;
+  }
+  .wdl .b {
+    background: #33363a;
+    color: #eee;
+  }
+  .db {
+    font-size: 0.75rem;
   }
   .tp-line {
     margin: -0.3rem 0 0;

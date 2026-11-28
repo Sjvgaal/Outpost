@@ -13,10 +13,11 @@ export async function clickSquare(board: Locator, square: string, orientation: '
 }
 
 /** Play UCI moves on a board, waiting for each to land. */
-export async function play(board: Locator, ucis: string[], orientation: 'white' | 'black' = 'white') {
+export async function play(board: Locator, ucis: string[], orientation: 'white' | 'black' = 'white', pauseMs = 0) {
   for (const uci of ucis) {
     const before = await board.getAttribute('data-fen');
     await clickSquare(board, uci.slice(0, 2), orientation);
+    if (pauseMs) await board.page().waitForTimeout(pauseMs);
     await clickSquare(board, uci.slice(2, 4), orientation);
     await expect(board).not.toHaveAttribute('data-fen', before ?? '');
   }

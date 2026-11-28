@@ -22,13 +22,35 @@ export interface Prefs {
   autoAdvance: boolean;
   showArrows: boolean;
   anchorCollapsed: boolean;
+  /** Gap finder: popular explorer moves not in the repertoire (0 = off). */
+  gapCount: number;
+  /** Engine analysis of the active row. */
+  engine: boolean;
+  /** Play vs computer defaults (SPEC §11.7: ~2200 Elo, explorer moves while ≥ 20 games). */
+  playElo: number;
+  playMoveMs: number;
+  playStyle: 'human' | 'engine';
+  playMinGames: number;
 }
 
 export const DEFAULT_PREFS: Prefs = {
   autoAdvance: true,
   showArrows: true,
   anchorCollapsed: false,
+  gapCount: 5,
+  engine: false,
+  playElo: 2200,
+  playMoveMs: 1000,
+  playStyle: 'human',
+  playMinGames: 20,
 };
+
+export interface ExplorerCacheEntry {
+  /** db + parameters + position key. */
+  key: string;
+  fetchedAt: string;
+  data: unknown;
+}
 
 export interface Storage {
   listCourses(): Promise<CourseSummary[]>;
@@ -38,4 +60,6 @@ export interface Storage {
   markStudied(id: string): Promise<void>;
   getPrefs(): Promise<Prefs>;
   setPrefs(prefs: Prefs): Promise<void>;
+  getExplorerCache(key: string): Promise<ExplorerCacheEntry | undefined>;
+  putExplorerCache(entry: ExplorerCacheEntry): Promise<void>;
 }

@@ -2,14 +2,14 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { positionCount, rootKey } from '../core/course';
 import type { Course } from '../core/types';
-import { DEFAULT_PREFS, type CourseSummary, type Prefs, type Storage } from './storage';
+import { DEFAULT_PREFS, type CourseSummary, type ExplorerCacheEntry, type Prefs, type Storage } from './storage';
 
 interface ChessrepDB extends DBSchema {
   courses: { key: string; value: Course };
   courseMeta: { key: string; value: CourseSummary };
   prefs: { key: string; value: Prefs };
   /** Phase 2: key + database + parameters → response. */
-  explorerCache: { key: string; value: { key: string; fetchedAt: string; data: unknown } };
+  explorerCache: { key: string; value: ExplorerCacheEntry };
   /** Phase 4: per course and edge SRS state. */
   training: { key: string; value: unknown };
 }
@@ -82,5 +82,13 @@ export class LocalStorageAdapter implements Storage {
 
   async setPrefs(prefs: Prefs): Promise<void> {
     await (await this.db).put('prefs', prefs, 'prefs');
+  }
+
+  async getExplorerCache(key: string): Promise<ExplorerCacheEntry | undefined> {
+    return (await this.db).get('explorerCache', key);
+  }
+
+  async putExplorerCache(entry: ExplorerCacheEntry): Promise<void> {
+    await (await this.db).put('explorerCache', entry);
   }
 }

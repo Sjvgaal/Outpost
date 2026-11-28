@@ -7,6 +7,7 @@
   import type { Color, Key } from 'chessground/types';
   import { lazy } from '../lib/lazy';
   import { ms } from '../lib/motion';
+  import { RELAYOUT_EVENT } from '../lib/relayout';
 
   interface Props {
     fen: string;
@@ -66,23 +67,65 @@
       premovable: { enabled: false },
       draggable: { enabled: interactive, showGhost: true },
       selectable: { enabled: interactive },
-      drawable: { enabled: true, visible: true, autoShapes: shapes },
+      drawable: { enabled: true, visible: true },
       blockTouchScroll: interactive,
     };
   }
 
+  /**
+   * What the board shows. cg.set() cancels a half-made move (a selected piece),
+   * so it only runs when this changes, not when a parent merely recreates equal
+   * props (e.g. on every engine update or note save).
+   */
+  function signature(): string {
+    const d = !viewOnly && dests ? [...dests].map(([k, v]) => k + v.join('')).join(',') : '';
+    return [fen, orientation, turnColor, lastMove?.join(''), check, viewOnly, coordinates, d].join('|');
+  }
+
+  let applied = '';
   $effect(() => {
     if (!el || (lazyMount && !visible)) return;
+    const sig = signature();
     const cfg = config();
     if (!cg) {
-      cg = Chessground(el, cfg);
-    } else {
+      cg = Chessground(el, { ...cfg, drawable: { ...cfg.drawable, autoShapes: shapes } });
+      applied = sig;
+    } else if (sig !== applied) {
       cg.set(cfg);
-      cg.setAutoShapes(shapes);
+      applied = sig;
     }
   });
 
+  // Engine arrows and prepared-reply arrows update on their own.
+  $effect(() => {
+    if (!el || (lazyMount && !visible)) return;
+    const s = shapes;
+    cg?.setAutoShapes(s);
+  });
+
   onDestroy(() => cg?.destroy());
+
+  /**
+   * Redraw if the board was laid out at the wrong size: chessground sizes its
+   * container from the frame's on-screen size, transforms included, so a board
+   * created during a scale animation comes out too small. Only called when an
+   * animation ends, never mid-tap (a redraw rebuilds the board's DOM).
+   */
+  function relayout() {
+    if (!cg) return;
+    const { wrap, container, board } = cg.state.dom.elements;
+    const frame = wrap.getBoundingClientRect().width;
+    const drawn = container.getBoundingClientRect().width;
+    const cached = cg.state.dom.bounds().width;
+    // chessground floors the container to a multiple of 8 device pixels.
+    if (Math.abs(frame - drawn) < 8 && Math.abs(cached - board.getBoundingClientRect().width) < 0.5) return;
+    cg.redrawAll();
+  }
+
+  $effect(() => {
+    window.addEventListener(RELAYOUT_EVENT, relayout);
+    return () => window.removeEventListener(RELAYOUT_EVENT, relayout);
+  });
 
   /**
    * chessground caches the board's client rect and only clears it on scroll and
@@ -90,6 +133,7 @@
    * every pointer down (capture phase, before chessground reads it).
    */
   function freshBounds() {
+    // Never redraw here: rebuilding the board mid-tap would swallow the tap.
     cg?.state.dom.bounds.clear();
   }
 </script>

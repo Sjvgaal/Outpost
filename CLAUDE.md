@@ -28,7 +28,8 @@ A self-hosted chess opening-repertoire web app (PWA) for desktop and iPad. **Rea
 
 ## Commands
 All frontend commands run in `frontend/`:
-- `npm run dev` — dev server (sends COOP/COEP headers; `host: true` so an iPad on the LAN can reach it)
+- `npm run dev` — dev server (sends COOP/COEP headers; `host: true` so an iPad on the LAN can reach it). Also serves `/api/explorer` (dev proxy in `dev/explorer-proxy.ts`), which needs `LICHESS_TOKEN` in `frontend/.env.local` (see `.env.example`).
+- Stockfish Lite builds are copied from `node_modules/stockfish` into the git-ignored `public/stockfish/` by `scripts/copy-engine.mjs` (runs before dev/build/e2e).
 - `npm run test` — Vitest unit tests (`tests/core`)
 - `npm run check` — svelte-check / strict TypeScript
 - `npm run lint` / `npm run format` — ESLint + Prettier check / write
@@ -49,3 +50,9 @@ All frontend commands run in `frontend/`:
 - chessground caches the board's client rect and only clears it on scroll/window resize. Rows shift as moves are added, so `Board.svelte` clears `state.dom.bounds` on every pointer down; without it taps land on the wrong squares.
 - Svelte 5 props passed as expressions (`id={router.route.id}`) track the whole source object. Wrap such a prop in `$derived` before using it as an effect trigger, or the effect re-runs on every route change (this reloaded the course from IndexedDB and dropped unsaved moves).
 - `CourseSession` keeps the course as a plain object plus a `rev` counter (not a deep `$state` proxy), so core functions and `structuredClone` work directly on it.
+- chessground's `set()` cancels a half-made click-click move. `Board.svelte` only calls it when what the board shows changes (a signature of fen/dests/orientation/…), and updates arrows separately with `setAutoShapes`. Never pass a fresh config on every engine update.
+- Rows become "active" (engine owner) on pointer *up*, not down: activation inserts the engine box, and a layout shift between pointerdown and pointerup swallows the click.
+- Stockfish.js can drop commands sent before its WASM is ready: the engine manager repeats `uci`/`isready` until answered, and falls back from the threaded to the single-threaded build.
+- E2E tests mock `/api/explorer` and `lichess.org/api/cloud-eval` with `page.route`, so they never need a token or hit Lichess. Playwright runs 2 workers because each test boots its own threaded Stockfish.
+- Never animate a board's ancestor with a *scale* transform while the board is created: chessground sizes itself from the on-screen (transformed) size and draws a shrunken board. Overlays use a slide (`fly`), not `scale`. Where a scale is unavoidable (the header crossfade, view-only), call `relayoutBoards()` on `introend`; `Board.svelte` then redraws only if it was drawn at the wrong size. Never redraw a board on pointer down; a rebuild mid-tap swallows the tap.
+- There is one focus overlay; Play → "Analyse this game" swaps its content. The page-scroll lock is counted (`lib/scroll-lock.ts`), so overlapping overlays can never leave the page unscrollable.

@@ -13,14 +13,18 @@
     "test:watch": "vitest",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "predev": "node scripts/copy-engine.mjs",
+    "prebuild": "node scripts/copy-engine.mjs",
+    "pretest:e2e": "node scripts/copy-engine.mjs"
   },
   "dependencies": {
     "chessground": "^9.2.1",
     "chessops": "^0.15.1",
     "dompurify": "^3.5.0",
     "idb": "^8.0.4",
-    "marked": "^18.3.0"
+    "marked": "^18.3.0",
+    "stockfish": "^19.0.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

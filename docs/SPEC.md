@@ -335,6 +335,13 @@ LICENSE
 
 ## 11. Open decisions (ask the owner when they come up)
 
+Decided:
+- 1 → Lichess database, ratings 1800/2000/2200, rapid + classical (switchable per course).
+- 2 → Auto-advance on by default (setting).
+- 5 → Rendered board by default; an uploaded image is optional.
+- 7 → Opponent about 2200 Elo; explorer moves while the position has at least 20 games.
+
+
 1. The default explorer database: masters or Lichess (and which rating bands and time controls).
 2. Auto-advance through a single repertoire move: on by default?
 3. Auth mode for hosting: password or Tailscale-only.

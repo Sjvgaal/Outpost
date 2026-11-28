@@ -7,6 +7,12 @@
   import NoteEditor from '../components/NoteEditor.svelte';
   import TagChips from '../components/TagChips.svelte';
   import Row from '../components/Row.svelte';
+  import FocusView from '../components/FocusView.svelte';
+  import AnalyseMode from '../components/AnalyseMode.svelte';
+  import PlayMode from '../components/PlayMode.svelte';
+  import type { FocusRequest } from '../lib/focus';
+  import { keyToFen } from '../core/fen-key';
+  import { relayoutBoards } from '../lib/relayout';
   import { CourseSession } from '../lib/course-session.svelte';
   import { boardState, uciSquares } from '../lib/board-state';
   import { courseHref, libraryHref, router } from '../lib/router.svelte';
@@ -17,7 +23,6 @@
     autoAdvanceEdge,
     edgesFrom,
     pathTo,
-    transpositionMoves,
     lichessAnalysisUrl,
     resolvePath,
     rootLine,
@@ -26,7 +31,9 @@
   } from '../core/course';
   import { formatSanLine, plyOf } from '../core/moves';
   import { turnOfKey } from '../core/fen-key';
-  import { isTransposition, type Edge } from '../core/types';
+  import { isTransposition, type Edge, type ExplorerDb } from '../core/types';
+  import { buildRows, type ExplorerData } from '../core/explorer';
+  import { explorer } from '../explorer/client.svelte';
 
   interface Props {
     id: string;
@@ -38,6 +45,10 @@
   let notFound = $state(false);
   let flipped = $state(false);
   let direction = $state<1 | -1>(1);
+  /** The focused view (Analyse / Play vs computer), if open. */
+  let focus = $state<FocusRequest | undefined>();
+  /** The row that owns the engine: the last one touched (first row by default). */
+  let touchedRow = $state<string | undefined>();
   /** Set when a row is tapped so it can crossfade into the header board. */
   let advancingFrom = $state<string | undefined>();
 
@@ -63,6 +74,8 @@
 
   onDestroy(() => void session?.flush());
 
+  /** Explorer data for the anchor (undefined while loading or when the explorer is unavailable). */
+  let explorerFor = $state<{ key: string; db: ExplorerDb; data: ExplorerData | undefined } | undefined>();
   const view = $derived.by(() => {
     if (!session) return undefined;
     void session.rev;
@@ -78,6 +91,12 @@
       lastEdge && prevKey && turnOfKey(prevKey) === course.side
         ? edgesFrom(course, prevKey).filter((e) => e.uci !== lastEdge.uci)
         : [];
+    const ex =
+      explorerFor && explorerFor.key === anchorKey && explorerFor.db === course.settings.explorerDb
+        ? explorerFor.data
+        : undefined;
+    // Book moves and transpositions by popularity, then popular moves that are not in the repertoire.
+    const built = buildRows(course, anchorKey, ex, { gapCount: prefs.value.gapCount, minShare: 0.02 }, session.book);
     return {
       course,
       resolved,
@@ -85,10 +104,34 @@
       anchorPly: rootPly + resolved.edges.length,
       rootPly,
       rootSans: root.moves.map((m) => m.san),
-      // Stored moves first, then moves that transpose into positions covered elsewhere.
-      rows: [...edgesFrom(course, anchorKey), ...transpositionMoves(course, anchorKey, session.book)],
+      rows: [...built.rows, ...built.gaps],
+      bookRows: built.rows.length,
+      stats: built.stats,
+      explorer: ex,
       alternatives,
       validPath: resolved.edges.map((e) => e.uci),
+    };
+  });
+
+  const anchorKeyNow = $derived(view?.anchorKey);
+  const settingsNow = $derived.by(() => {
+    if (!session) return undefined;
+    void session.rev;
+    return session.course.settings;
+  });
+
+  $effect(() => {
+    const key = anchorKeyNow;
+    const settings = settingsNow;
+    if (!key || !settings) return;
+    const db = settings.explorerDb;
+    explorerFor = { key, db, data: explorer.peek(key, settings) };
+    let cancelled = false;
+    void explorer.get(key, $state.snapshot(settings)).then((data) => {
+      if (!cancelled) explorerFor = { key, db, data };
+    });
+    return () => {
+      cancelled = true;
     };
   });
 
@@ -103,6 +146,11 @@
   });
 
   const anchorBoard = $derived(view ? boardState(view.anchorKey) : undefined);
+  const anchorAnalyses = $derived.by(() => {
+    if (!session || !view) return [];
+    void session.rev;
+    return session.course.analyses.filter((a) => a.fromKey === view.anchorKey);
+  });
   const anchorData = $derived.by(() => {
     if (!session || !view) return undefined;
     void session.rev;
@@ -157,6 +205,13 @@
   }
 
   const rowKey = (anchor: string, uci: string) => anchor + uci;
+  const NEW_ROW = '#new';
+  const activeRow = $derived.by(() => {
+    if (!view) return undefined;
+    if (touchedRow?.startsWith(view.anchorKey)) return touchedRow;
+    const first = view.rows[0];
+    return first ? rowKey(view.anchorKey, first.uci) : rowKey(view.anchorKey, NEW_ROW);
+  });
 </script>
 
 {#if notFound}
@@ -173,7 +228,16 @@
         {session.saving === 'saved' ? 'Saved' : session.saving === 'pending' ? 'Saving…' : 'Not saved'}
       </span>
       <button class="icon" onclick={() => (flipped = !flipped)} aria-label="Flip boards" title="Flip boards">⇅</button>
-      <button class="icon" disabled title="Engine analysis arrives in phase 2" aria-label="Engine">⚙︎</button>
+      <button
+        class="engine-toggle"
+        class:on={prefs.value.engine}
+        onclick={() => prefs.set('engine', !prefs.value.engine)}
+        aria-pressed={prefs.value.engine}
+        title="Engine analysis of the active row"
+        data-testid="engine-toggle"
+      >
+        Engine {prefs.value.engine ? 'on' : 'off'}
+      </button>
       <details class="menu">
         <summary class="button icon" aria-label="Settings" title="Settings">☰</summary>
         <div class="menu-body">
@@ -191,10 +255,37 @@
               onchange={(e) => prefs.set('showArrows', e.currentTarget.checked)}
             /> Show arrows for prepared replies
           </label>
-          <label class="disabled" title="Arrives in phase 2">
+          <label class="between">
             Explorer database
-            <select disabled><option>{view.course.settings.explorerDb}</option></select>
+            <select
+              value={view.course.settings.explorerDb}
+              onchange={(e) => {
+                const db = e.currentTarget.value as ExplorerDb;
+                session!.mutate((c) => (c.settings = { ...c.settings, explorerDb: db }));
+              }}
+              data-testid="explorer-db"
+            >
+              <option value="lichess">Lichess 1800–2200</option>
+              <option value="masters">Masters</option>
+            </select>
           </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={prefs.value.gapCount > 0}
+              onchange={(e) => prefs.set('gapCount', e.currentTarget.checked ? 5 : 0)}
+            /> Show popular moves not in my repertoire
+          </label>
+          {#if explorer.status === 'no-token'}
+            <p class="hint">
+              The explorer needs a Lichess token: add <code>LICHESS_TOKEN=…</code> to <code>frontend/.env.local</code> and
+              restart the dev server.
+            </p>
+          {:else if explorer.status === 'rate-limited'}
+            <p class="hint">Lichess asked us to slow down; explorer data resumes in a minute.</p>
+          {:else if explorer.status === 'error'}
+            <p class="hint">The explorer could not be reached. Rows use book order.</p>
+          {/if}
         </div>
       </details>
     </div>
@@ -218,11 +309,19 @@
         </button>
       {/each}
     </nav>
+    {#if view.explorer?.opening}
+      <p class="opening" data-testid="opening">
+        {view.explorer.opening.eco} · {view.explorer.opening.name}
+        <span class="muted">· {view.explorer.total.toLocaleString()} games</span>
+      </p>
+    {/if}
+  </header>
 
+  <section class="anchor-wrap">
     <div class="anchor" class:collapsed={prefs.value.anchorCollapsed}>
       {#if !prefs.value.anchorCollapsed}
         {#key view.anchorKey}
-          <div class="anchor-board" in:receive={{ key: 'anchor' }}>
+          <div class="anchor-board" in:receive={{ key: 'anchor' }} onintroend={relayoutBoards}>
             <Board
               fen={anchorBoard.fen}
               {orientation}
@@ -255,9 +354,43 @@
               {/each}
             </div>
           {/if}
-          <a class="lichess" href={lichessAnalysisUrl(view.anchorKey)} target="_blank" rel="noopener">
-            Open in Lichess ↗
-          </a>
+          <div class="anchor-actions">
+            <button
+              class="small"
+              onclick={() =>
+                (focus = {
+                  kind: 'analyse',
+                  startFen: keyToFen(view.anchorKey, 0, Math.floor(view.anchorPly / 2) + 1),
+                  line: [],
+                })}
+              data-testid="anchor-analyse"
+            >
+              Analyse
+            </button>
+            <button
+              class="small"
+              onclick={() =>
+                (focus = {
+                  kind: 'play',
+                  startFen: keyToFen(view.anchorKey, 0, Math.floor(view.anchorPly / 2) + 1),
+                  line: [],
+                })}
+              data-testid="anchor-play"
+            >
+              Play vs computer
+            </button>
+            {#each anchorAnalyses as a (a.id)}
+              <button
+                class="small chip"
+                onclick={() => (focus = { kind: 'analyse', startFen: '', line: [], saved: a })}
+              >
+                📈 {a.title || 'analysis'}
+              </button>
+            {/each}
+            <a class="lichess" href={lichessAnalysisUrl(view.anchorKey)} target="_blank" rel="noopener">
+              Open in Lichess ↗
+            </a>
+          </div>
         </div>
       {/if}
       <button
@@ -268,10 +401,10 @@
         {prefs.value.anchorCollapsed ? 'Show position ▾' : 'Hide ▴'}
       </button>
     </div>
-  </header>
+  </section>
 
   <main class="rows" data-testid="rows">
-    {#if view.rows.length === 0}
+    {#if view.bookRows === 0}
       <p class="empty" transition:fade={{ duration: ms(150) }}>
         No moves stored from here yet. Play one on the board below and add it to the course.
       </p>
@@ -291,11 +424,16 @@
           anchorPath={view.validPath}
           anchorPly={view.anchorPly}
           {edge}
+          stats={view.stats.get(edge.uci)}
+          explorer={view.explorer}
           {orientation}
           showArrows={prefs.value.showArrows}
           onadvance={advance}
           ongohere={(p) => go(p)}
           {lineTo}
+          analyse={prefs.value.engine && !focus && activeRow === rowKey(view.anchorKey, edge.uci)}
+          onfocus={(r) => (focus = r)}
+          onactivate={() => (touchedRow = rowKey(view.anchorKey, edge.uci))}
         />
       </div>
     {/each}
@@ -314,6 +452,9 @@
           showArrows={prefs.value.showArrows}
           ongohere={(p) => go(p)}
           {lineTo}
+          analyse={prefs.value.engine && !focus && activeRow === rowKey(view.anchorKey, NEW_ROW)}
+          onfocus={(r) => (focus = r)}
+          onactivate={() => (touchedRow = rowKey(view.anchorKey, NEW_ROW))}
         />
       </div>
     {/key}
@@ -322,12 +463,41 @@
   <main class="center"><p class="muted">Loading…</p></main>
 {/if}
 
+{#if focus && session}
+  <!-- One overlay; switching Play → Analyse swaps its content instead of opening a second overlay. -->
+  <FocusView
+    title={focus.kind === 'analyse' ? 'Analyse' : 'Play vs computer'}
+    onclose={() => (focus = undefined)}
+    testid="focus-view"
+  >
+    {#key focus}
+      {#if focus.kind === 'analyse'}
+        <AnalyseMode
+          {session}
+          startFen={focus.startFen}
+          line={focus.line}
+          saved={focus.saved}
+          pgn={focus.pgn}
+          orientation={session.course.side}
+        />
+      {:else}
+        <PlayMode
+          {session}
+          startFen={focus.startFen}
+          line={focus.line}
+          onanalyse={(startFen, line) => (focus = { kind: 'analyse', startFen, line })}
+        />
+      {/if}
+    {/key}
+  </FocusView>
+{/if}
+
 <style>
   .course-header {
     position: sticky;
     top: 0;
     z-index: 10;
-    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    background: var(--bg);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     border-bottom: 1px solid var(--border);
@@ -348,6 +518,15 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .engine-toggle {
+    font-size: 0.85rem;
+    padding: 0 0.7rem;
+  }
+  .engine-toggle.on {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
   }
   .save-state {
     font-size: 0.8rem;
@@ -385,9 +564,18 @@
     gap: 0.5rem;
     min-height: 44px;
   }
-  .menu-body label.disabled {
-    color: var(--muted);
+  .opening {
+    max-width: 72rem;
+    margin: 0.1rem auto 0;
+    font-size: 0.85rem;
+  }
+  .menu-body .between {
     justify-content: space-between;
+  }
+  .hint {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--muted);
   }
   .crumbs {
     display: flex;
@@ -416,6 +604,11 @@
     font-weight: 650;
     background: var(--card);
   }
+  .anchor-wrap {
+    padding: 0 1rem;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.6rem;
+  }
   .anchor {
     display: flex;
     gap: 1rem;
@@ -437,14 +630,22 @@
     display: flex;
     flex-direction: column;
     gap: 0.4rem;
-    max-height: 180px;
-    overflow: auto;
   }
   .alts {
     display: flex;
     align-items: center;
     gap: 0.35rem;
     flex-wrap: wrap;
+  }
+  .anchor-actions {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .chip {
+    border-color: #2b6cb0;
+    color: #2b6cb0;
   }
   .lichess {
     font-size: 0.85rem;
