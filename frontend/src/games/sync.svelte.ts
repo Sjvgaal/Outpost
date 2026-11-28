@@ -38,7 +38,7 @@ class GameSync {
   }
 
   async sync(account: GameAccount): Promise<void> {
-    if (this.isRunning(account.id)) return;
+    if (this.isRunning(account.id) || account.site === 'pgn') return;
     const ctrl = new AbortController();
     this.controllers.set(account.id, ctrl);
     this.set(account.id, { running: true, fetched: 0, message: 'Starting…' });
@@ -97,6 +97,7 @@ class GameSync {
       perfType: 'ultraBullet,bullet,blitz,rapid,classical,correspondence',
     });
     if (acc.lichessSince) params.set('since', String(acc.lichessSince + 1));
+    else if (acc.since) params.set('since', String(acc.since));
     const headers: Record<string, string> = { Accept: 'application/x-ndjson' };
     if (acc.token) headers.Authorization = `Bearer ${acc.token}`;
     const url = `https://lichess.org/api/games/user/${encodeURIComponent(acc.username)}?${params}`;
@@ -159,7 +160,10 @@ class GameSync {
     const done = new Set(acc.chesscomDone ?? []);
     const now = new Date();
     const thisMonth = `${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
-    const todo = archives.filter((u) => !done.has(u));
+    const fromMonth = acc.since
+      ? `${new Date(acc.since).getUTCFullYear()}/${String(new Date(acc.since).getUTCMonth() + 1).padStart(2, '0')}`
+      : '';
+    const todo = archives.filter((u) => !done.has(u) && (u.split('/games/')[1] ?? '') >= fromMonth);
     let i = 0;
     for (const url of todo) {
       i++;
@@ -168,7 +172,8 @@ class GameSync {
       const r = await this.fetchWithBackoff(url, {}, acc.id, signal);
       if (!r.ok) throw new Error(`Chess.com answered ${r.status} for ${month}`);
       const { games = [] } = (await r.json()) as { games?: unknown[] };
-      const recs = games.map((g) => fromChesscom(g, acc)).filter((g): g is GameRecord => !!g);
+      const sinceIso = acc.since ? new Date(acc.since).toISOString() : '';
+      const recs = games.map((g) => fromChesscom(g, acc)).filter((g): g is GameRecord => !!g && g.playedAt >= sinceIso);
       if (recs.length) await storage.putGames(recs);
       if (month < thisMonth) done.add(url);
       acc.chesscomDone = [...done];

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createCourse, rootKey } from '../../src/core/course';
 import {
   analyseGames,
+  gamesFromPgn,
+  pgnPlayers,
   filterGames,
   periodLabel,
   fromChesscom,
@@ -236,5 +238,68 @@ describe('games filter', () => {
     expect(periodLabel('all', '')).toBe('');
     expect(periodLabel('6', '')).toBe('last 6 months');
     expect(periodLabel('custom', '2026-09-01')).toMatch(/^since .*2026/);
+  });
+});
+
+describe('PGN games', () => {
+  const pgn = `[Event "Club championship"]
+[Site "Utrecht"]
+[Date "2025.10.04"]
+[White "Me Myself"]
+[Black "Club Rival"]
+[Result "1-0"]
+[WhiteElo "1850"]
+[BlackElo "1790"]
+
+1. d4 d5 2. Nf3 Nf6 3. g3 { a note } (3. c4) 3... e6 1-0
+
+[Event "Blitz"]
+[Date "2025.11.01"]
+[White "Someone Else"]
+[Black "me myself"]
+[Result "0-1"]
+[TimeControl "180+2"]
+
+1. e4 c5 0-1
+
+[Event "Unfinished"]
+[White "Me Myself"]
+[Black "X"]
+[Result "*"]
+
+1. d4 *
+
+[Event "960"]
+[Variant "Chess960"]
+[White "Me Myself"]
+[Black "X"]
+[Result "1-0"]
+
+1. e4 1-0
+`;
+  const account: GameAccount = { id: 'p', site: 'pgn', username: 'Me Myself', addedAt: '', gameCount: 0 };
+
+  it('lists players by number of games', () => {
+    expect(pgnPlayers(pgn)[0]).toEqual({ name: 'Me Myself', games: 3 });
+  });
+
+  it('imports finished standard games you played, main line only', () => {
+    const games = gamesFromPgn(pgn, account);
+    expect(games).toHaveLength(2);
+    expect(games[0]).toMatchObject({
+      site: 'pgn',
+      myColor: 'white',
+      result: '1-0',
+      speed: 'classical',
+      moves: 'd4 d5 Nf3 Nf6 g3 e6',
+      white: { name: 'Me Myself', rating: 1850 },
+      playedAt: '2025-10-04T12:00:00.000Z',
+    });
+    expect(games[1]).toMatchObject({ myColor: 'black', speed: 'blitz' });
+  });
+
+  it('gives a stable id, so importing twice does not duplicate', () => {
+    expect(gamesFromPgn(pgn, account).map((g) => g.id)).toEqual(gamesFromPgn(pgn, account).map((g) => g.id));
+    expect(gamesFromPgn(pgn + '\n' + pgn, account)).toHaveLength(2);
   });
 });

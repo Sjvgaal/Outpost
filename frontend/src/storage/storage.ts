@@ -84,6 +84,9 @@ export interface Storage {
   /** Games, optionally only those where you played `color`. */
   listGames(color?: Side): Promise<GameRecord[]>;
   countGames(accountId: string): Promise<number>;
+  /** Your notes on positions of one game, keyed by position key (kept apart from course notes). */
+  getGameNotes(gameId: string): Promise<Record<string, string>>;
+  setGameNote(gameId: string, key: string, note: string): Promise<void>;
   /** Trainer cards of a course (kept apart from the course; never exported). */
   getCards(courseId: string): Promise<Record<string, Card>>;
   /** Store updated cards (merged per card, later edit wins) and queue them for sync. */

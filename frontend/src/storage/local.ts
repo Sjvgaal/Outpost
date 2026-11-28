@@ -19,6 +19,8 @@ interface ChessrepDB extends DBSchema {
   syncBase: { key: string; value: SyncBase };
   /** Sync: small key-value state (course deletions still to send). */
   syncMeta: { key: string; value: unknown };
+  /** Notes on positions of your games: game id → position key → Markdown. */
+  gameNotes: { key: string; value: Record<string, string> };
   games: { key: string; value: GameRecord; indexes: { accountId: string; myColor: string } };
 }
 
@@ -54,7 +56,7 @@ export class LocalStorageAdapter implements Storage {
   private db: Promise<IDBPDatabase<ChessrepDB>>;
 
   constructor(name = 'chessrep') {
-    this.db = openDB<ChessrepDB>(name, 3, {
+    this.db = openDB<ChessrepDB>(name, 4, {
       upgrade(db, oldVersion) {
         if (oldVersion < 1) {
           db.createObjectStore('courses', { keyPath: 'id' });
@@ -73,6 +75,7 @@ export class LocalStorageAdapter implements Storage {
           db.createObjectStore('syncBase', { keyPath: 'id' });
           db.createObjectStore('syncMeta');
         }
+        if (oldVersion < 4) db.createObjectStore('gameNotes');
       },
     });
   }
@@ -138,11 +141,12 @@ export class LocalStorageAdapter implements Storage {
 
   async deleteAccount(id: string): Promise<void> {
     const db = await this.db;
-    const tx = db.transaction(['accounts', 'games'], 'readwrite');
+    const tx = db.transaction(['accounts', 'games', 'gameNotes'], 'readwrite');
     await tx.objectStore('accounts').delete(id);
     let cursor = await tx.objectStore('games').index('accountId').openKeyCursor(IDBKeyRange.only(id));
     while (cursor) {
       await tx.objectStore('games').delete(cursor.primaryKey);
+      await tx.objectStore('gameNotes').delete(cursor.primaryKey as string);
       cursor = await cursor.continue();
     }
     await tx.done;
@@ -212,5 +216,19 @@ export class LocalStorageAdapter implements Storage {
     doc.cards = mergeCards(doc.cards, Object.fromEntries(cards.map((c) => [c.key, c])));
     doc.pending = [...new Set([...doc.pending, ...cards.map((c) => c.key)])];
     await this.putTraining(doc);
+  }
+
+  // -------------------------------------------------------------- game notes
+
+  async getGameNotes(gameId: string): Promise<Record<string, string>> {
+    return (await (await this.db).get('gameNotes', gameId)) ?? {};
+  }
+
+  async setGameNote(gameId: string, key: string, note: string): Promise<void> {
+    const db = await this.db;
+    const notes = (await db.get('gameNotes', gameId)) ?? {};
+    if (note.trim()) notes[key] = note.trimEnd();
+    else delete notes[key];
+    await db.put('gameNotes', notes, gameId);
   }
 }

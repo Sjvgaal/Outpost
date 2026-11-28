@@ -2,7 +2,8 @@
  * Your own games (SPEC §3.5): import from Lichess and Chess.com, and compare
  * them with a course. Pure: fetching lives in src/games.
  */
-import { parsePgn } from 'chessops/pgn';
+import { parsePgn, type Game, type PgnNodeData } from 'chessops/pgn';
+import { base64url, sha256 } from './sha256';
 import { parseSan } from 'chessops/san';
 import { INITIAL_FEN, makeFen } from 'chessops/fen';
 import { positionKey, type PositionKey } from './fen-key';
@@ -10,7 +11,7 @@ import { playLegal, startPosition } from './moves';
 import { edgesFrom, reachableKeys, rootKey } from './course';
 import type { Course, Side } from './types';
 
-export type Site = 'lichess' | 'chesscom';
+export type Site = 'lichess' | 'chesscom' | 'pgn';
 export type Speed = 'ultraBullet' | 'bullet' | 'blitz' | 'rapid' | 'classical' | 'correspondence';
 export const SPEEDS: Speed[] = ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence'];
 
@@ -26,6 +27,8 @@ export interface GameAccount {
   lichessSince?: number;
   /** Chess.com: monthly archives already downloaded completely. */
   chesscomDone?: string[];
+  /** Only download games played from this time (ms); undefined = all. */
+  since?: number;
   gameCount: number;
 }
 
@@ -142,6 +145,88 @@ export function fromChesscom(raw: unknown, account: GameAccount): GameRecord | u
     result,
     moves: sans.join(' '),
   };
+}
+
+/** Player names in a PGN with how many games each played (most frequent first): you are usually the top one. */
+export function pgnPlayers(pgn: string): { name: string; games: number }[] {
+  const count = new Map<string, number>();
+  for (const g of parsePgn(pgn)) {
+    for (const side of ['White', 'Black']) {
+      const n = g.headers.get(side)?.trim();
+      if (n && n !== '?') count.set(n, (count.get(n) ?? 0) + 1);
+    }
+  }
+  return [...count]
+    .map(([name, games]) => ({ name, games }))
+    .sort((a, b) => b.games - a.games || a.name.localeCompare(b.name));
+}
+
+function speedFromTimeControl(tc: string | undefined): Speed {
+  if (!tc || tc === '?') return 'classical'; // over-the-board games usually have none
+  if (tc === '-' || tc.includes('/')) return 'correspondence';
+  const [base, inc] = tc.split('+').map(Number);
+  const est = (base ?? 0) + 40 * (inc ?? 0); // Lichess' estimate
+  if (!Number.isFinite(est)) return 'classical';
+  return est < 30 ? 'ultraBullet' : est < 180 ? 'bullet' : est < 480 ? 'blitz' : est < 1500 ? 'rapid' : 'classical';
+}
+
+function pgnDate(date: string | undefined, time: string | undefined): string {
+  const m = /^(\d{4})\.(\d{2}|\?\?)\.(\d{2}|\?\?)/.exec(date ?? '');
+  if (!m) return new Date(0).toISOString();
+  const mm = m[2] === '??' ? '01' : m[2];
+  const dd = m[3] === '??' ? '01' : m[3];
+  const t = /^\d{2}:\d{2}:\d{2}$/.test(time ?? '') ? time : '12:00:00';
+  return new Date(`${m[1]}-${mm}-${dd}T${t}Z`).toISOString();
+}
+
+/**
+ * A game from a pasted or uploaded PGN, as played by `me` (a player name in it).
+ * Undefined for unfinished games, variants, custom start positions and games
+ * `me` did not play.
+ */
+export function fromPgnGame(game: Game<PgnNodeData>, account: GameAccount): GameRecord | undefined {
+  const h = game.headers;
+  const variant = (h.get('Variant') ?? 'standard').toLowerCase();
+  if ((variant !== 'standard' && variant !== 'chess') || h.get('FEN')) return undefined;
+  const result = h.get('Result');
+  if (result !== '1-0' && result !== '0-1' && result !== '1/2-1/2') return undefined;
+  const white = h.get('White') ?? '?';
+  const black = h.get('Black') ?? '?';
+  const me = account.username.toLowerCase();
+  const myColor: Side | undefined =
+    white.toLowerCase() === me ? 'white' : black.toLowerCase() === me ? 'black' : undefined;
+  if (!myColor) return undefined;
+  const sans = [...game.moves.mainline()].map((d) => d.san);
+  const playedAt = pgnDate(h.get('UTCDate') ?? h.get('Date'), h.get('UTCTime') ?? h.get('Time'));
+  const id = base64url(
+    sha256(new TextEncoder().encode([white, black, playedAt, result, sans.join(' ')].join('|'))),
+  ).slice(0, 16);
+  const rating = (s: string | undefined) => (s && /^\d+$/.test(s) ? { rating: Number(s) } : {});
+  const site = h.get('Site') ?? '';
+  return {
+    id: `pgn:${id}`,
+    site: 'pgn',
+    accountId: account.id,
+    url: /^https?:\/\//.test(site) ? site : '',
+    playedAt,
+    speed: speedFromTimeControl(h.get('TimeControl')),
+    rated: true,
+    white: { name: white, ...rating(h.get('WhiteElo')) },
+    black: { name: black, ...rating(h.get('BlackElo')) },
+    myColor,
+    result,
+    moves: sans.join(' '),
+  };
+}
+
+/** All games in a PGN text that `account.username` played. */
+export function gamesFromPgn(pgn: string, account: GameAccount): GameRecord[] {
+  const out = new Map<string, GameRecord>();
+  for (const g of parsePgn(pgn)) {
+    const r = fromPgnGame(g, account);
+    if (r) out.set(r.id, r); // the same game twice in one file counts once
+  }
+  return [...out.values()];
 }
 
 // ---------------------------------------------------------------- repertoire check

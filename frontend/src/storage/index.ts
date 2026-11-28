@@ -31,6 +31,8 @@ class SyncingStorage implements Storage {
   listGames: Storage['listGames'] = (c) => local.listGames(c);
   countGames = (id: string) => local.countGames(id);
   getCards = (courseId: string) => local.getCards(courseId);
+  getGameNotes = (gameId: string) => local.getGameNotes(gameId);
+  setGameNote = (gameId: string, key: string, note: string) => local.setGameNote(gameId, key, note);
 
   async putCards(courseId: string, cards: Card[]): Promise<void> {
     await sync.lock(`training:${courseId}`, () => local.putCards(courseId, cards));

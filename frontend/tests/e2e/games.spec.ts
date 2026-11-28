@@ -95,10 +95,12 @@ test('download games from Lichess and Chess.com and compare them with the repert
   await expect(page.getByTestId('deviations-opponent')).toContainText('1. d4 d5 2. Nf3');
   await expect(page.getByTestId('game-row')).toHaveCount(4);
 
-  // A game opens in Analyse mode from the course root, in the game's own move order.
-  await page.getByTestId('game-row').filter({ hasText: 'Someone' }).getByRole('button', { name: 'Analyse' }).click();
+  // A game opens in the viewer, and from there in Analyse mode (from the course root, in the game's move order).
+  await page.getByTestId('game-row').filter({ hasText: 'Someone' }).getByTestId('view-game').click();
+  await expect(page.getByTestId('game-viewer')).toContainText('Left the book at 2... c5');
+  await page.getByRole('button', { name: 'Analyse from here' }).click();
   await expect(page.getByTestId('analyse-mode')).toBeVisible();
-  await expect(page.getByTestId('move-tree')).toContainText('1... d5 2. Nf3 c5 3. dxc5');
+  await expect(page.getByTestId('move-tree')).toContainText('1... d5 2. Nf3 c5');
   await page.getByTestId('close-focus').click();
 
   // A second sync only adds what is new.
@@ -196,5 +198,86 @@ test.describe('period filter', () => {
     await page.getByTestId('games-period').selectOption('all');
     await expect(summary).toContainText(/4\s*games in this repertoire \(as white\)/);
     await expect(summary).not.toContainText('since');
+  });
+});
+
+test.describe('phase 5: PGN games, viewer, date limit', () => {
+  test.use({ timezoneId: 'Europe/Amsterdam', locale: 'en-GB' });
+
+  const PGN = `[Event "Club"]
+[Date "2025.10.04"]
+[White "Me Myself"]
+[Black "Club Rival"]
+[Result "0-1"]
+
+1. d4 d5 2. Nf3 c5 3. dxc5 e6 0-1
+
+[Event "Club"]
+[Date "2025.10.11"]
+[White "Me Myself"]
+[Black "Another"]
+[Result "1-0"]
+
+1. d4 d5 2. Nf3 Nf6 3. g3 c6 1-0
+`;
+
+  test('import PGN games, view one, write a game note and copy it into the course', async ({ page }) => {
+    test.setTimeout(60_000);
+    await mockSites(page);
+    await repertoire(page);
+    await page.goto('/#/games');
+    await page.getByTestId('import-pgn-games').click();
+    await page.getByTestId('pgn-games-text').fill(PGN);
+    await expect(page.getByTestId('pgn-games-me')).toHaveValue('Me Myself');
+    await page.getByTestId('pgn-games-import').click();
+    const pgnCard = page.locator('[data-testid="account"][data-site="pgn"]');
+    await expect(pgnCard.getByTestId('account-status')).toContainText('2 games');
+    await expect(pgnCard.getByTestId('sync')).toHaveCount(0);
+    await expect(page.getByTestId('report-summary')).toContainText(/2\s*games in this repertoire/);
+
+    // The 2...c5 game opens in the viewer where it left the book.
+    await page.getByTestId('game-row').filter({ hasText: 'Club Rival' }).getByTestId('view-game').click();
+    const viewer = page.getByTestId('game-viewer');
+    await expect(viewer).toContainText('Left the book at 2... c5');
+    await expect(viewer.getByTestId('viewer-board')).toHaveAttribute(
+      'data-fen',
+      /^rnbqkbnr\/pp2pppp\/8\/2pp4\/3P4\/5N2\/PPP1PPPP\/RNBQKB1R w KQkq - 0 3$/,
+    );
+    // Back to 2.Nf3 (in the book): write a note on it and copy it into the course.
+    await viewer.getByTestId('viewer-back').click();
+    await viewer
+      .getByTestId('game-note')
+      .getByRole('button', { name: /what happened/i })
+      .click();
+    await viewer.getByTestId('note-textarea').fill('He played 2...c5 here: prepare it!');
+    await viewer.getByTestId('note-textarea').press('Escape');
+    await viewer.getByTestId('copy-to-course').click();
+    await page.getByTestId('close-focus').click();
+
+    await page.getByTestId('deviations-opponent').getByRole('link', { name: 'Open' }).first().click();
+    await expect(page.getByTestId('anchor-note')).toContainText('He played 2...c5 here: prepare it!');
+  });
+
+  test('an account can be limited to games since a date', async ({ page }) => {
+    test.setTimeout(60_000);
+    let sinceParam: string | null = null;
+    await mockSites(page);
+    await page.route('https://lichess.org/api/games/user/**', (r) => {
+      sinceParam = new URL(r.request().url()).searchParams.get('since');
+      const since = Number(sinceParam ?? 0);
+      const body = LICHESS_GAMES.filter((g) => g.createdAt >= since)
+        .map((g) => JSON.stringify(g))
+        .join('\n');
+      return r.fulfill({ status: 200, headers: { 'content-type': 'application/x-ndjson' }, body: body + '\n' });
+    });
+    await page.goto('/#/games');
+    await page.getByTestId('add-username').fill('MeOnLichess');
+    // g1..g3 were created on 21 Sep 2026 between 18:53 and 18:57 UTC; from 20:56 local = 18:56 UTC only g3 is newer.
+    await page.getByTestId('add-since').fill('2026-09-21');
+    await page.getByTestId('add-account').click();
+    const card = page.locator('[data-testid="account"][data-site="lichess"]');
+    await expect(card.getByTestId('account-status')).toContainText('3 games');
+    await expect(card.getByTestId('account-status')).toContainText('since 21/09/2026');
+    expect(Number(sinceParam)).toBe(new Date('2026-09-21T00:00:00+02:00').getTime());
   });
 });

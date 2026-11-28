@@ -1,11 +1,16 @@
 <script lang="ts">
   import FocusView from '../components/FocusView.svelte';
   import AnalyseMode from '../components/AnalyseMode.svelte';
+  import GameViewer from '../components/GameViewer.svelte';
+  import Dialog from '../components/Dialog.svelte';
+  import { pickFile } from '../lib/files';
   import { storage, type CourseSummary } from '../storage';
   import { newId, pathTo, reachableKeys, rootLine } from '../core/course';
   import {
     analyseGames,
     filterGames,
+    gamesFromPgn,
+    pgnPlayers,
     groupDepartures,
     periodLabel,
     replayGame,
@@ -34,6 +39,8 @@
   let accounts = $state<GameAccount[]>([]);
   let site = $state<Site>('lichess');
   let username = $state('');
+  /** Optional: only download games from this date (YYYY-MM-DD). */
+  let since = $state('');
 
   async function loadAccounts() {
     accounts = await storage.listAccounts();
@@ -63,6 +70,8 @@
       addedAt: new Date().toISOString(),
       gameCount: 0,
     };
+    if (since) acc.since = new Date(`${since}T00:00:00`).getTime();
+    since = '';
     await storage.putAccount(acc);
     await loadAccounts();
     void gameSync.sync(acc);
@@ -79,8 +88,16 @@
     await loadAccounts();
   }
 
-  const siteName = (s: Site) => (s === 'lichess' ? 'Lichess' : 'Chess.com');
+  const siteName = (s: Site) => (s === 'lichess' ? 'Lichess' : s === 'chesscom' ? 'Chess.com' : 'PGN');
   const when = (iso?: string) => (iso ? new Date(iso).toLocaleString() : 'never');
+
+  /** "1,234 games · last sync … · since …" */
+  function accountStatus(a: GameAccount): string {
+    const parts = [`${a.gameCount.toLocaleString()} ${a.gameCount === 1 ? 'game' : 'games'}`];
+    if (a.site !== 'pgn') parts.push(`last sync ${when(a.lastSyncAt)}`);
+    if (a.since) parts.push(`since ${new Date(a.since).toLocaleDateString()}`);
+    return parts.join(' · ');
+  }
 
   // ---------------------------------------------------------------- report
   let courses = $state<CourseSummary[]>([]);
@@ -177,16 +194,59 @@
     return courseHref(course.id, pathTo(course, g.fromKey)?.map((e) => e.uci) ?? []);
   }
 
-  // ---------------------------------------------------------------- analyse a game
+  // ---------------------------------------------------------------- view / analyse a game
   let focus = $state<
-    { session: CourseSession; startFen: string; line: string[]; side: 'white' | 'black' } | undefined
+    | { kind: 'view'; session: CourseSession; check: GameCheck }
+    | { kind: 'analyse'; session: CourseSession; startFen: string; line: string[]; side: 'white' | 'black' }
+    | undefined
   >();
 
-  function analyse(c: GameCheck) {
+  function view(c: GameCheck) {
     if (!course) return;
+    focus = { kind: 'view', session: new CourseSession(course), check: c };
+  }
+
+  /** Analyse from the course root (or the start), with the game's moves up to `ply` preloaded. */
+  function analyseFrom(c: GameCheck, session: CourseSession, ply: number) {
     const { ucis, fens } = replayGame(c.game);
-    const from = c.rootPly ?? 0;
-    focus = { session: new CourseSession(course), startFen: fens[from]!, line: ucis.slice(from), side: c.game.myColor };
+    const from = Math.min(c.rootPly ?? 0, ply);
+    focus = { kind: 'analyse', session, startFen: fens[from]!, line: ucis.slice(from, ply), side: c.game.myColor };
+  }
+
+  // ---------------------------------------------------------------- PGN import
+  let pgnOpen = $state(false);
+  let pgnText = $state('');
+  let pgnMe = $state('');
+  const pgnNames = $derived(pgnText.trim() ? pgnPlayers(pgnText) : []);
+  $effect(() => {
+    if (pgnNames.length && !pgnNames.some((p) => p.name === pgnMe)) pgnMe = pgnNames[0]!.name;
+  });
+
+  function openPgnImport() {
+    pgnText = '';
+    pgnMe = '';
+    pgnOpen = true;
+  }
+
+  async function loadPgnFile() {
+    const file = await pickFile('.pgn,application/vnd.chess-pgn,text/plain');
+    if (file) pgnText = await file.text();
+  }
+
+  async function importPgnGames() {
+    if (!pgnMe) return;
+    let acc = accounts.find((a) => a.site === 'pgn' && a.username.toLowerCase() === pgnMe.toLowerCase());
+    acc ??= { id: newId(), site: 'pgn', username: pgnMe, addedAt: new Date().toISOString(), gameCount: 0 };
+    const games = gamesFromPgn(pgnText, acc);
+    await storage.putGames(games);
+    await storage.putAccount({
+      ...acc,
+      gameCount: await storage.countGames(acc.id),
+      lastSyncAt: new Date().toISOString(),
+    });
+    pgnOpen = false;
+    myGames.invalidate();
+    toasts.show(`Imported ${games.length} game${games.length === 1 ? '' : 's'} played by ${pgnMe}`);
   }
 
   function closeFocus() {
@@ -230,13 +290,14 @@
             {#if p?.running}
               {p.message} {p.fetched.toLocaleString()} new {p.fetched === 1 ? 'game' : 'games'}
             {:else}
-              {a.gameCount.toLocaleString()}
-              {a.gameCount === 1 ? 'game' : 'games'} · last sync {when(a.lastSyncAt)}
+              {accountStatus(a)}
               {#if p?.error}<span class="error"> · {p.error}</span>{/if}
             {/if}
           </div>
           <div class="acc-actions">
-            {#if p?.running}
+            {#if a.site === 'pgn'}
+              <!-- imported from PGN: nothing to sync -->
+            {:else if p?.running}
               <button class="small" onclick={() => gameSync.cancel(a.id)}>Stop</button>
             {:else}
               <button class="small primary" onclick={() => gameSync.sync(a)} data-testid="sync">Sync</button>
@@ -264,8 +325,16 @@
         spellcheck="false"
         data-testid="add-username"
       />
+      <label class="since small">
+        Only games since
+        <input type="date" bind:value={since} max={new Date().toISOString().slice(0, 10)} data-testid="add-since" />
+      </label>
       <button class="primary" type="submit" disabled={!username.trim()} data-testid="add-account">Add account</button>
     </form>
+    <div class="pgn-import">
+      <button onclick={openPgnImport} data-testid="import-pgn-games">Import games from PGN…</button>
+      <span class="muted small">Over-the-board games or other sites: paste or upload a PGN.</span>
+    </div>
   </section>
 
   <section class="card">
@@ -422,7 +491,7 @@
                 </td>
                 <td class="acts">
                   <a href={openPosition(c)}>Position</a>
-                  <button class="small" onclick={() => analyse(c)}>Analyse</button>
+                  <button class="small" onclick={() => view(c)} data-testid="view-game">View</button>
                   <a href={c.game.url} target="_blank" rel="noopener">↗</a>
                 </td>
               </tr>
@@ -438,10 +507,38 @@
 </main>
 
 {#if focus}
-  <FocusView title="Analyse game" onclose={closeFocus} testid="focus-view">
-    <AnalyseMode session={focus.session} startFen={focus.startFen} line={focus.line} orientation={focus.side} />
+  <FocusView title={focus.kind === 'view' ? 'Game' : 'Analyse game'} onclose={closeFocus} testid="focus-view">
+    {#key focus}
+      {#if focus.kind === 'view'}
+        {@const f = focus}
+        <GameViewer check={f.check} session={f.session} onanalyse={(ply) => analyseFrom(f.check, f.session, ply)} />
+      {:else}
+        <AnalyseMode session={focus.session} startFen={focus.startFen} line={focus.line} orientation={focus.side} />
+      {/if}
+    {/key}
   </FocusView>
 {/if}
+
+<Dialog open={pgnOpen} onclose={() => (pgnOpen = false)} title="Import games from PGN" testid="pgn-games-dialog">
+  <label class="field">
+    <span>Paste PGN, or <button class="small" onclick={loadPgnFile}>choose a file…</button></span>
+    <textarea bind:value={pgnText} rows="8" placeholder="[Event ...]" data-testid="pgn-games-text"></textarea>
+  </label>
+  {#if pgnNames.length}
+    <label class="field">
+      <span>Which player are you?</span>
+      <select bind:value={pgnMe} data-testid="pgn-games-me">
+        {#each pgnNames as p (p.name)}
+          <option value={p.name}>{p.name} ({p.games} {p.games === 1 ? 'game' : 'games'})</option>
+        {/each}
+      </select>
+    </label>
+  {/if}
+  {#snippet actions()}
+    <button onclick={() => (pgnOpen = false)}>Cancel</button>
+    <button class="primary" onclick={importPgnGames} disabled={!pgnMe} data-testid="pgn-games-import">Import</button>
+  {/snippet}
+</Dialog>
 
 <style>
   .g-header {
@@ -543,6 +640,30 @@
   .period select,
   input[type='date'] {
     min-height: 36px;
+  }
+  .since {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .pgn-import {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  textarea {
+    width: 100%;
+    font: inherit;
+    font-size: 0.85rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.5rem;
+    background: var(--bg);
+    color: var(--fg);
+  }
+  .site.pgn {
+    background: #2b6cb0;
   }
   .add input {
     flex: 1;

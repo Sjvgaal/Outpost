@@ -58,6 +58,8 @@ All frontend commands run in `frontend/`:
 - Chess.com: public monthly archives; finished months are fetched once (`chesscomDone`), the current month every sync.
 - `core/games.ts` is the pure part: import normalisers, `analyseGames` (where each game left the book and who left it; results per position and move) and `groupDepartures`. A move into any book position counts as in book (transpositions), consistent with the graph.
 - E2E tests mock lichess.org and api.chess.com; never commit real players' games as fixtures.
+- PGN games (`gamesFromPgn`): a pseudo-account per player name (`site: 'pgn'`, no sync); ids are a hash of players, date, result and moves, so re-imports don't duplicate. Accounts can have `since` (download limit).
+- Game viewer (`components/GameViewer.svelte`): notes per game position in the `gameNotes` store (game id → position key → Markdown), local only like games; "Copy my note into the course" appends to the course position note.
 
 ## Core library map (`frontend/src/core`)
 - `fen-key.ts` — normalised position keys
