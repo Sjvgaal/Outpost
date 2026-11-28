@@ -7,6 +7,7 @@
   import NoteEditor from '../components/NoteEditor.svelte';
   import TagChips from '../components/TagChips.svelte';
   import Row from '../components/Row.svelte';
+  import SyncBadge from '../components/SyncBadge.svelte';
   import FocusView from '../components/FocusView.svelte';
   import AnalyseMode from '../components/AnalyseMode.svelte';
   import PlayMode from '../components/PlayMode.svelte';
@@ -75,7 +76,10 @@
     };
   });
 
-  onDestroy(() => void session?.flush());
+  onDestroy(() => {
+    void session?.flush();
+    session?.close();
+  });
 
   /** Your own games compared with this course (see My games). */
   let mine = $state.raw<CourseGames | undefined>();
@@ -273,6 +277,7 @@
     <div class="bar">
       <button class="icon" onclick={back} aria-label="Back" title="Back" data-testid="back">←</button>
       <a class="title" href={libraryHref()} title="Library">{view.course.title}</a>
+      <SyncBadge />
       <span class="save-state" data-state={session.saving} title="Save state">
         {session.saving === 'saved' ? 'Saved' : session.saving === 'pending' ? 'Saving…' : 'Not saved'}
       </span>

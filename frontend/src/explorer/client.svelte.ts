@@ -50,7 +50,6 @@ class ExplorerClient {
       return data;
     }
     // A throwaway local for the request URL, not reactive state.
-    // eslint-disable-next-line svelte/prefer-svelte-reactivity
     const params = new URLSearchParams({ db: s.explorerDb, fen: keyToFen(key) });
     if (s.explorerDb === 'lichess') {
       params.set('ratings', s.ratings.join(','));

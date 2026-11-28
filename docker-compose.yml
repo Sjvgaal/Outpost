@@ -1,0 +1,35 @@
+# Home server / NAS deployment. See docs/DEPLOY.md.
+services:
+  chessrep:
+    build: .
+    restart: unless-stopped
+    environment:
+      AUTH_MODE: ${AUTH_MODE:-password}
+      # Secrets come from files, so the `$` signs in the password hash need no escaping.
+      APP_PASSWORD_HASH_FILE: /run/secrets/app_password_hash
+      LICHESS_TOKEN_FILE: /run/secrets/lichess_token
+    secrets: [app_password_hash, lichess_token]
+    volumes:
+      - ./data:/data
+    # Without Caddy (e.g. behind `tailscale serve`), publish the port instead:
+    # ports: ["8000:8000"]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [chessrep]
+
+secrets:
+  app_password_hash:
+    file: ./secrets/app_password_hash
+  lichess_token:
+    file: ./secrets/lichess_token
+
+volumes:
+  caddy_data:
+  caddy_config:

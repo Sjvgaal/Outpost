@@ -340,6 +340,9 @@ Decided:
 - 2 → Auto-advance on by default (setting).
 - 5 → Rendered board by default; an uploaded image is optional.
 - 7 → Opponent about 2200 Elo; explorer moves while the position has at least 20 games.
+- 3 → Password login by default (Tailscale-only mode configurable). Hosted on a home server/NAS with Docker.
+- 4 → Training history is not included in exported course files.
+- 6 → Saved analyses are included in exports (the spec's default).
 
 
 1. The default explorer database: masters or Lichess (and which rating bands and time controls).

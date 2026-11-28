@@ -16,6 +16,12 @@ export default ts.config(
     languageOptions: { parserOptions: { parser: ts.parser } },
   },
   {
+    // Controller modules declare their reactive state explicitly with $state; plain
+    // Map/Set/Date there are internal bookkeeping, not state the UI reads.
+    files: ['src/**/*.svelte.ts'],
+    rules: { 'svelte/prefer-svelte-reactivity': 'off' },
+  },
+  {
     // src/core must stay pure TypeScript: no DOM, no Svelte.
     files: ['src/core/**/*.ts'],
     languageOptions: { globals: { ...globals.es2022, crypto: 'readonly', structuredClone: 'readonly' } },

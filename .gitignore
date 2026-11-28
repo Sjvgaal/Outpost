@@ -16,3 +16,7 @@ playwright-report/
 *.epub
 /courses/
 frontend/public/stockfish/
+secrets/
+/data/
+Caddyfile
+backend/.e2e-data/

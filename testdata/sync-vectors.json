@@ -1,0 +1,1237 @@
+{
+ "vectors": [
+  {
+   "name": "newer position edit applies",
+   "course": {
+    "format": "chessrep",
+    "version": 1,
+    "id": "c1",
+    "title": "T",
+    "side": "white",
+    "rootMoves": [
+     "d4"
+    ],
+    "cover": null,
+    "settings": {
+     "explorerDb": "lichess",
+     "ratings": [
+      1800
+     ],
+     "speeds": [
+      "rapid"
+     ]
+    },
+    "positions": {
+     "K1": {
+      "note": "old",
+      "tags": [],
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "edges": {
+     "R": [
+      {
+       "uci": "d7d5",
+       "san": "d5",
+       "to": "K1",
+       "note": "",
+       "tags": [],
+       "main": true,
+       "order": 0
+      }
+     ]
+    },
+    "analyses": [],
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z"
+   },
+   "stamps": {
+    "p:K1": 100
+   },
+   "ops": [
+    {
+     "op": "position",
+     "key": "K1",
+     "value": {
+      "note": "new",
+      "tags": [],
+      "updatedAt": "2026-02-01T00:00:00.000Z"
+     },
+     "ts": 200
+    }
+   ],
+   "expected": {
+    "format": "chessrep",
+    "version": 1,
+    "id": "c1",
+    "title": "T",
+    "side": "white",
+    "rootMoves": [
+     "d4"
+    ],
+    "cover": null,
+    "settings": {
+     "explorerDb": "lichess",
+     "ratings": [
+      1800
+     ],
+     "speeds": [
+      "rapid"
+     ]
+    },
+    "positions": {
+     "K1": {
+      "note": "new",
+      "tags": [],
+      "updatedAt": "2026-02-01T00:00:00.000Z"
+     }
+    },
+    "edges": {
+     "R": [
+      {
+       "uci": "d7d5",
+       "san": "d5",
+       "to": "K1",
+       "note": "",
+       "tags": [],
+       "main": true,
+       "order": 0
+      }
+     ]
+    },
+    "analyses": [],
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z"
+   },
+   "expectedStamps": {
+    "p:K1": 200
+   }
+  },
+  {
+   "name": "older position edit is ignored",
+   "course": {
+    "format": "chessrep",
+    "version": 1,
+    "id": "c1",
+    "title": "T",
+    "side": "white",
+    "rootMoves": [
+     "d4"
+    ],
+    "cover": null,
+    "settings": {
+     "explorerDb": "lichess",
+     "ratings": [
+      1800
+     ],
+     "speeds": [
+      "rapid"
+     ]
+    },
+    "positions": {
+     "K1": {
+      "note": "old",
+      "tags": [],
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "edges": {
+     "R": [
+      {
+       "uci": "d7d5",
+       "san": "d5",
+       "to": "K1",
+       "note": "",
+       "tags": [],
+       "main": true,
+       "order": 0
+      }
+     ]
+    },
+    "analyses": [],
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z"
+   },
+   "stamps": {
+    "p:K1": 100
+   },
+   "ops": [
+    {
+     "op": "position",
+     "key": "K1",
+     "value": {
+      "note": "stale",
+      "tags": [],
+      "updatedAt": "2026-02-01T00:00:00.000Z"
+     },
+     "ts": 50
+    }
+   ],
+   "expected": {
+    "format": "chessrep",
+    "version": 1,
+    "id": "c1",
+    "title": "T",
+    "side": "white",
+    "rootMoves": [
+     "d4"
+    ],
+    "cover": null,
+    "settings": {
+     "explorerDb": "lichess",
+     "ratings": [
+      1800
+     ],
+     "speeds": [
+      "rapid"
+     ]
+    },
+    "positions": {
+     "K1": {
+      "note": "old",
+      "tags": [],
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "edges": {
+     "R": [
+      {
+       "uci": "d7d5",
+       "san": "d5",
+       "to": "K1",
+       "note": "",
+       "tags": [],
+       "main": true,
+       "order": 0
+      }
+     ]
+    },
+    "analyses": [],
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z"
+   },
+   "expectedStamps": {
+    "p:K1": 100
+   }
+  },
+  {
+   "name": "equal stamps: incoming wins",
+   "course": {
+    "format": "chessrep",
+    "version": 1,
+    "id": "c1",
+    "title": "T",
+    "side": "white",
+    "rootMoves": [
+     "d4"
+    ],
+    "cover": null,
+    "settings": {
+     "explorerDb": "lichess",
+     "ratings": [
+      1800
+     ],
+     "speeds": [
+      "rapid"
+     ]
+    },
+    "positions": {
+     "K1": {
+      "note": "old",
+      "tags": [],
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "edges": {
+     "R": [
+      {
+       "uci": "d7d5",
+       "san": "d5",
+       "to": "K1",
+       "note": "",
+       "tags": [],
+       "main": true,
+       "order": 0
+      }
+     ]
+    },
+    "analyses": [],
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z"
+   },
+   "stamps": {
+    "p:K1": 100
+   },
+   "ops": [
+    {
+     "op": "position",
+     "key": "K1",
+     "value": {
+      "note": "tie",
+      "tags": [],
+      "updatedAt": "2026-02-01T00:00:00.000Z"
+     },
+     "ts": 100
+    }
+   ],
+   "expected": {
+    "format": "chessrep",
+    "version": 1,
+    "id": "c1",
+    "title": "T",
+    "side": "white",
+    "rootMoves": [
+     "d4"
+    ],
+    "cover": null,
+    "settings": {
+     "explorerDb": "lichess",
+     "ratings": [
+      1800
+     ],
+     "speeds": [
+      "rapid"
+     ]
+    },
+    "positions": {
+     "K1": {
+      "note": "tie",
+      "tags": [],
+      "updatedAt": "2026-02-01T00:00:00.000Z"
+     }
+    },
+    "edges": {
+     "R": [
+      {
+       "uci": "d7d5",
+       "san": "d5",
+       "to": "K1",
+       "note": "",
+       "tags": [],
+       "main": true,
+       "order": 0
+      }
+     ]
+    },
+    "analyses": [],
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z"
+   },
+   "expectedStamps": {
+    "p:K1": 100
+   }
+  },
+  {
+   "name": "position delete",
+   "course": {
+    "format": "chessrep",
+    "version": 1,
+    "id": "c1",
+    "title": "T",
+    "side": "white",
+    "rootMoves": [
+     "d4"
+    ],
+    "cover": null,
+    "settings": {
+     "explorerDb": "lichess",
+     "ratings": [
+      1800
+     ],
+     "speeds": [
+      "rapid"
+     ]
+    },
+    "positions": {
+     "K1": {
+      "note": "old",
+      "tags": [],
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "edges": {
+     "R": [
+      {
+       "uci": "d7d5",
+       "san": "d5",
+       "to": "K1",
+       "note": "",
+       "tags": [],
+       "main": true,
+       "order": 0
+      }
+     ]
+    },
+    "analyses": [],
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z"
+   },
+   "stamps": {},
+   "ops": [
+    {
+     "op": "position",
+     "key": "K1",
+     "value": null,
+     "ts": 10
+    }
+   ],
+   "expected": {
+    "format": "chessrep",
+    "version": 1,
+    "id": "c1",
+    "title": "T",
+    "side": "white",
+    "rootMoves": [
+     "d4"
+    ],
+    "cover": null,
+    "settings": {
+     "explorerDb": "lichess",
+     "ratings": [
+      1800
+     ],
+     "speeds": [
+      "rapid"
+     ]
+    },
+    "positions": {},
+    "edges": {
+     "R": [
+      {
+       "uci": "d7d5",
+       "san": "d5",
+       "to": "K1",
+       "note": "",
+       "tags": [],
+       "main": true,
+       "order": 0
+      }
+     ]
+    },
+    "analyses": [],
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z"
+   },
+   "expectedStamps": {
+    "p:K1": 10
+   }
+  },
+  {
+   "name": "edge added to a new position",
+   "course": {
+    "format": "chessrep",
+    "version": 1,
+    "id": "c1",
+    "title": "T",
+    "side": "white",
+    "rootMoves": [
+     "d4"
+    ],
+    "cover": null,
+    "settings": {
+     "explorerDb": "lichess",
+     "ratings": [
+      1800
+     ],
+     "speeds": [
+      "rapid"
+     ]
+    },
+    "positions": {
+     "K1": {
+      "note": "old",
+      "tags": [],
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "edges": {
+     "R": [
+      {
+       "uci": "d7d5",
+       "san": "d5",
+       "to": "K1",
+       "note": "",
+       "tags": [],
+       "main": true,
+       "order": 0
+      }
+     ]
+    },
+    "analyses": [],
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z"
+   },
+   "stamps": {},
+   "ops": [
+    {
+     "op": "edge",
+     "from": "K1",
+     "uci": "c2c4",
+     "value": {
+      "uci": "c2c4",
+      "san": "c4",
+      "to": "K2",
+      "note": "",
+      "tags": [],
+      "main": true,
+      "order": 0
+     },
+     "ts": 5
+    }
+   ],
+   "expected": {
+    "format": "chessrep",
+    "version": 1,
+    "id": "c1",
+    "title": "T",
+    "side": "white",
+    "rootMoves": [
+     "d4"
+    ],
+    "cover": null,
+    "settings": {
+     "explorerDb": "lichess",
+     "ratings": [
+      1800
+     ],
+     "speeds": [
+      "rapid"
+     ]
+    },
+    "positions": {
+     "K1": {
+      "note": "old",
+      "tags": [],
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "edges": {
+     "R": [
+      {
+       "uci": "d7d5",
+       "san": "d5",
+       "to": "K1",
+       "note": "",
+       "tags": [],
+       "main": true,
+       "order": 0
+      }
+     ],
+     "K1": [
+      {
+       "uci": "c2c4",
+       "san": "c4",
+       "to": "K2",
+       "note": "",
+       "tags": [],
+       "main": true,
+       "order": 0
+      }
+     ]
+    },
+    "analyses": [],
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z"
+   },
+   "expectedStamps": {
+    "e:K1|c2c4": 5
+   }
+  },
+  {
+   "name": "deleting the last edge removes the position's list",
+   "course": {
+    "format": "chessrep",
+    "version": 1,
+    "id": "c1",
+    "title": "T",
+    "side": "white",
+    "rootMoves": [
+     "d4"
+    ],
+    "cover": null,
+    "settings": {
+     "explorerDb": "lichess",
+     "ratings": [
+      1800
+     ],
+     "speeds": [
+      "rapid"
+     ]
+    },
+    "positions": {
+     "K1": {
+      "note": "old",
+      "tags": [],
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "edges": {
+     "R": [
+      {
+       "uci": "d7d5",
+       "san": "d5",
+       "to": "K1",
+       "note": "",
+       "tags": [],
+       "main": true,
+       "order": 0
+      }
+     ]
+    },
+    "analyses": [],
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z"
+   },
+   "stamps": {},
+   "ops": [
+    {
+     "op": "edge",
+     "from": "R",
+     "uci": "d7d5",
+     "value": null,
+     "ts": 5
+    }
+   ],
+   "expected": {
+    "format": "chessrep",
+    "version": 1,
+    "id": "c1",
+    "title": "T",
+    "side": "white",
+    "rootMoves": [
+     "d4"
+    ],
+    "cover": null,
+    "settings": {
+     "explorerDb": "lichess",
+     "ratings": [
+      1800
+     ],
+     "speeds": [
+      "rapid"
+     ]
+    },
+    "positions": {
+     "K1": {
+      "note": "old",
+      "tags": [],
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "edges": {},
+    "analyses": [],
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z"
+   },
+   "expectedStamps": {
+    "e:R|d7d5": 5
+   }
+  },
+  {
+   "name": "two devices both set a main move: the first in book order stays main",
+   "course": {
+    "format": "chessrep",
+    "version": 1,
+    "id": "c1",
+    "title": "T",
+    "side": "white",
+    "rootMoves": [
+     "d4"
+    ],
+    "cover": null,
+    "settings": {
+     "explorerDb": "lichess",
+     "ratings": [
+      1800
+     ],
+     "speeds": [
+      "rapid"
+     ]
+    },
+    "positions": {
+     "K1": {
+      "note": "old",
+      "tags": [],
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "edges": {
+     "R": [
+      {
+       "uci": "d7d5",
+       "san": "d5",
+       "to": "K1",
+       "note": "",
+       "tags": [],
+       "main": true,
+       "order": 0
+      }
+     ]
+    },
+    "analyses": [],
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z"
+   },
+   "stamps": {},
+   "ops": [
+    {
+     "op": "edge",
+     "from": "R",
+     "uci": "g8f6",
+     "value": {
+      "uci": "g8f6",
+      "san": "Nf6",
+      "to": "K3",
+      "note": "",
+      "tags": [],
+      "main": true,
+      "order": 1
+     },
+     "ts": 7
+    }
+   ],
+   "expected": {
+    "format": "chessrep",
+    "version": 1,
+    "id": "c1",
+    "title": "T",
+    "side": "white",
+    "rootMoves": [
+     "d4"
+    ],
+    "cover": null,
+    "settings": {
+     "explorerDb": "lichess",
+     "ratings": [
+      1800
+     ],
+     "speeds": [
+      "rapid"
+     ]
+    },
+    "positions": {
+     "K1": {
+      "note": "old",
+      "tags": [],
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "edges": {
+     "R": [
+      {
+       "uci": "d7d5",
+       "san": "d5",
+       "to": "K1",
+       "note": "",
+       "tags": [],
+       "main": true,
+       "order": 0
+      },
+      {
+       "uci": "g8f6",
+       "san": "Nf6",
+       "to": "K3",
+       "note": "",
+       "tags": [],
+       "main": false,
+       "order": 1
+      }
+     ]
+    },
+    "analyses": [],
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z"
+   },
+   "expectedStamps": {
+    "e:R|g8f6": 7
+   }
+  },
+  {
+   "name": "removing the main move promotes the next one",
+   "course": {
+    "format": "chessrep",
+    "version": 1,
+    "id": "c1",
+    "title": "T",
+    "side": "white",
+    "rootMoves": [
+     "d4"
+    ],
+    "cover": null,
+    "settings": {
+     "explorerDb": "lichess",
+     "ratings": [
+      1800
+     ],
+     "speeds": [
+      "rapid"
+     ]
+    },
+    "positions": {
+     "K1": {
+      "note": "old",
+      "tags": [],
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "edges": {
+     "R": [
+      {
+       "uci": "d7d5",
+       "san": "d5",
+       "to": "K1",
+       "note": "",
+       "tags": [],
+       "main": true,
+       "order": 0
+      }
+     ]
+    },
+    "analyses": [],
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z"
+   },
+   "stamps": {},
+   "ops": [
+    {
+     "op": "edge",
+     "from": "R",
+     "uci": "g8f6",
+     "value": {
+      "uci": "g8f6",
+      "san": "Nf6",
+      "to": "K3",
+      "note": "",
+      "tags": [],
+      "main": false,
+      "order": 1
+     },
+     "ts": 7
+    },
+    {
+     "op": "edge",
+     "from": "R",
+     "uci": "d7d5",
+     "value": null,
+     "ts": 7
+    }
+   ],
+   "expected": {
+    "format": "chessrep",
+    "version": 1,
+    "id": "c1",
+    "title": "T",
+    "side": "white",
+    "rootMoves": [
+     "d4"
+    ],
+    "cover": null,
+    "settings": {
+     "explorerDb": "lichess",
+     "ratings": [
+      1800
+     ],
+     "speeds": [
+      "rapid"
+     ]
+    },
+    "positions": {
+     "K1": {
+      "note": "old",
+      "tags": [],
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "edges": {
+     "R": [
+      {
+       "uci": "g8f6",
+       "san": "Nf6",
+       "to": "K3",
+       "note": "",
+       "tags": [],
+       "main": true,
+       "order": 1
+      }
+     ]
+    },
+    "analyses": [],
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z"
+   },
+   "expectedStamps": {
+    "e:R|g8f6": 7,
+    "e:R|d7d5": 7
+   }
+  },
+  {
+   "name": "meta fields",
+   "course": {
+    "format": "chessrep",
+    "version": 1,
+    "id": "c1",
+    "title": "T",
+    "side": "white",
+    "rootMoves": [
+     "d4"
+    ],
+    "cover": null,
+    "settings": {
+     "explorerDb": "lichess",
+     "ratings": [
+      1800
+     ],
+     "speeds": [
+      "rapid"
+     ]
+    },
+    "positions": {
+     "K1": {
+      "note": "old",
+      "tags": [],
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "edges": {
+     "R": [
+      {
+       "uci": "d7d5",
+       "san": "d5",
+       "to": "K1",
+       "note": "",
+       "tags": [],
+       "main": true,
+       "order": 0
+      }
+     ]
+    },
+    "analyses": [],
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z"
+   },
+   "stamps": {},
+   "ops": [
+    {
+     "op": "meta",
+     "field": "title",
+     "value": "Renamed",
+     "ts": 3
+    },
+    {
+     "op": "meta",
+     "field": "rootFen",
+     "value": "8/8/8/8/8/8/8/K6k w - - 0 1",
+     "ts": 3
+    }
+   ],
+   "expected": {
+    "format": "chessrep",
+    "version": 1,
+    "id": "c1",
+    "title": "Renamed",
+    "side": "white",
+    "rootMoves": [
+     "d4"
+    ],
+    "cover": null,
+    "settings": {
+     "explorerDb": "lichess",
+     "ratings": [
+      1800
+     ],
+     "speeds": [
+      "rapid"
+     ]
+    },
+    "positions": {
+     "K1": {
+      "note": "old",
+      "tags": [],
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "edges": {
+     "R": [
+      {
+       "uci": "d7d5",
+       "san": "d5",
+       "to": "K1",
+       "note": "",
+       "tags": [],
+       "main": true,
+       "order": 0
+      }
+     ]
+    },
+    "analyses": [],
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z",
+    "rootFen": "8/8/8/8/8/8/8/K6k w - - 0 1"
+   },
+   "expectedStamps": {
+    "m:title": 3,
+    "m:rootFen": 3
+   }
+  },
+  {
+   "name": "clearing rootFen removes the field",
+   "course": {
+    "format": "chessrep",
+    "version": 1,
+    "id": "c1",
+    "title": "T",
+    "side": "white",
+    "rootMoves": [
+     "d4"
+    ],
+    "cover": null,
+    "settings": {
+     "explorerDb": "lichess",
+     "ratings": [
+      1800
+     ],
+     "speeds": [
+      "rapid"
+     ]
+    },
+    "positions": {
+     "K1": {
+      "note": "old",
+      "tags": [],
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "edges": {
+     "R": [
+      {
+       "uci": "d7d5",
+       "san": "d5",
+       "to": "K1",
+       "note": "",
+       "tags": [],
+       "main": true,
+       "order": 0
+      }
+     ]
+    },
+    "analyses": [],
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z"
+   },
+   "stamps": {},
+   "ops": [
+    {
+     "op": "meta",
+     "field": "rootFen",
+     "value": null,
+     "ts": 3
+    }
+   ],
+   "expected": {
+    "format": "chessrep",
+    "version": 1,
+    "id": "c1",
+    "title": "T",
+    "side": "white",
+    "rootMoves": [
+     "d4"
+    ],
+    "cover": null,
+    "settings": {
+     "explorerDb": "lichess",
+     "ratings": [
+      1800
+     ],
+     "speeds": [
+      "rapid"
+     ]
+    },
+    "positions": {
+     "K1": {
+      "note": "old",
+      "tags": [],
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "edges": {
+     "R": [
+      {
+       "uci": "d7d5",
+       "san": "d5",
+       "to": "K1",
+       "note": "",
+       "tags": [],
+       "main": true,
+       "order": 0
+      }
+     ]
+    },
+    "analyses": [],
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z"
+   },
+   "expectedStamps": {
+    "m:rootFen": 3
+   }
+  },
+  {
+   "name": "analyses are kept sorted by creation",
+   "course": {
+    "format": "chessrep",
+    "version": 1,
+    "id": "c1",
+    "title": "T",
+    "side": "white",
+    "rootMoves": [
+     "d4"
+    ],
+    "cover": null,
+    "settings": {
+     "explorerDb": "lichess",
+     "ratings": [
+      1800
+     ],
+     "speeds": [
+      "rapid"
+     ]
+    },
+    "positions": {
+     "K1": {
+      "note": "old",
+      "tags": [],
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "edges": {
+     "R": [
+      {
+       "uci": "d7d5",
+       "san": "d5",
+       "to": "K1",
+       "note": "",
+       "tags": [],
+       "main": true,
+       "order": 0
+      }
+     ]
+    },
+    "analyses": [],
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z"
+   },
+   "stamps": {},
+   "ops": [
+    {
+     "op": "analysis",
+     "id": "a2",
+     "value": {
+      "id": "a2",
+      "fromKey": "R",
+      "title": "a2",
+      "pgn": "*",
+      "createdAt": "2026-03-01T00:00:00.000Z",
+      "updatedAt": "2026-03-01T00:00:00.000Z"
+     },
+     "ts": 1
+    },
+    {
+     "op": "analysis",
+     "id": "a1",
+     "value": {
+      "id": "a1",
+      "fromKey": "R",
+      "title": "a1",
+      "pgn": "*",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "ts": 1
+    },
+    {
+     "op": "analysis",
+     "id": "a3",
+     "value": {
+      "id": "a3",
+      "fromKey": "R",
+      "title": "a3",
+      "pgn": "*",
+      "createdAt": "2026-02-01T00:00:00.000Z",
+      "updatedAt": "2026-02-01T00:00:00.000Z"
+     },
+     "ts": 1
+    },
+    {
+     "op": "analysis",
+     "id": "a3",
+     "value": null,
+     "ts": 2
+    }
+   ],
+   "expected": {
+    "format": "chessrep",
+    "version": 1,
+    "id": "c1",
+    "title": "T",
+    "side": "white",
+    "rootMoves": [
+     "d4"
+    ],
+    "cover": null,
+    "settings": {
+     "explorerDb": "lichess",
+     "ratings": [
+      1800
+     ],
+     "speeds": [
+      "rapid"
+     ]
+    },
+    "positions": {
+     "K1": {
+      "note": "old",
+      "tags": [],
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "edges": {
+     "R": [
+      {
+       "uci": "d7d5",
+       "san": "d5",
+       "to": "K1",
+       "note": "",
+       "tags": [],
+       "main": true,
+       "order": 0
+      }
+     ]
+    },
+    "analyses": [
+     {
+      "id": "a1",
+      "fromKey": "R",
+      "title": "a1",
+      "pgn": "*",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     },
+     {
+      "id": "a2",
+      "fromKey": "R",
+      "title": "a2",
+      "pgn": "*",
+      "createdAt": "2026-03-01T00:00:00.000Z",
+      "updatedAt": "2026-03-01T00:00:00.000Z"
+     }
+    ],
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z"
+   },
+   "expectedStamps": {
+    "a:a1": 1,
+    "a:a2": 1,
+    "a:a3": 2
+   }
+  }
+ ]
+}

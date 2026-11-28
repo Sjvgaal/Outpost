@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { newCourse, newMoveRow, play, row } from './helpers';
 
 test.beforeEach(({ page }) => {

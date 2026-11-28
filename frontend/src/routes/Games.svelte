@@ -140,6 +140,7 @@
   function setPeriod(p: GamesPeriod) {
     // Starting a custom period: default to a year ago, so the date field is never empty.
     if (p === 'custom' && !prefs.value.gamesFrom) {
+      // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a throwaway local
       const d = new Date();
       d.setFullYear(d.getFullYear() - 1);
       prefs.set('gamesFrom', d.toISOString().slice(0, 10));
@@ -186,6 +187,14 @@
     const { ucis, fens } = replayGame(c.game);
     const from = c.rootPly ?? 0;
     focus = { session: new CourseSession(course), startFen: fens[from]!, line: ucis.slice(from), side: c.game.myColor };
+  }
+
+  function closeFocus() {
+    if (focus) {
+      void focus.session.flush();
+      focus.session.close();
+    }
+    focus = undefined;
   }
 
   function opponent(c: GameCheck) {
@@ -429,7 +438,7 @@
 </main>
 
 {#if focus}
-  <FocusView title="Analyse game" onclose={() => (focus = undefined)} testid="focus-view">
+  <FocusView title="Analyse game" onclose={closeFocus} testid="focus-view">
     <AnalyseMode session={focus.session} startFen={focus.startFen} line={focus.line} orientation={focus.side} />
   </FocusView>
 {/if}

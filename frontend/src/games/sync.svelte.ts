@@ -87,7 +87,6 @@ class GameSync {
   // ------------------------------------------------------------ Lichess
 
   private async syncLichess(acc: GameAccount, signal: AbortSignal): Promise<void> {
-    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local request URL, not state
     const params = new URLSearchParams({
       moves: 'true',
       pgnInJson: 'false',
@@ -157,7 +156,6 @@ class GameSync {
     if (res.status === 404) throw new Error(`Chess.com user “${acc.username}” not found`);
     if (!res.ok) throw new Error(`Chess.com answered ${res.status}`);
     const { archives = [] } = (await res.json()) as { archives?: string[] };
-    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local bookkeeping, not state
     const done = new Set(acc.chesscomDone ?? []);
     const now = new Date();
     const thisMonth = `${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}`;

@@ -14,7 +14,17 @@ interface ChessrepDB extends DBSchema {
   /** Phase 4: per course and edge SRS state. */
   training: { key: string; value: unknown };
   accounts: { key: string; value: GameAccount };
+  /** Sync: the last version of each course the server confirmed. */
+  syncBase: { key: string; value: SyncBase };
+  /** Sync: small key-value state (course deletions still to send). */
+  syncMeta: { key: string; value: unknown };
   games: { key: string; value: GameRecord; indexes: { accountId: string; myColor: string } };
+}
+
+export interface SyncBase {
+  id: string;
+  course: Course;
+  revision: number;
 }
 
 function summarize(course: Course, lastStudiedAt: string | null): CourseSummary {
@@ -34,7 +44,7 @@ export class LocalStorageAdapter implements Storage {
   private db: Promise<IDBPDatabase<ChessrepDB>>;
 
   constructor(name = 'chessrep') {
-    this.db = openDB<ChessrepDB>(name, 2, {
+    this.db = openDB<ChessrepDB>(name, 3, {
       upgrade(db, oldVersion) {
         if (oldVersion < 1) {
           db.createObjectStore('courses', { keyPath: 'id' });
@@ -48,6 +58,10 @@ export class LocalStorageAdapter implements Storage {
           const games = db.createObjectStore('games', { keyPath: 'id' });
           games.createIndex('accountId', 'accountId');
           games.createIndex('myColor', 'myColor');
+        }
+        if (oldVersion < 3) {
+          db.createObjectStore('syncBase', { keyPath: 'id' });
+          db.createObjectStore('syncMeta');
         }
       },
     });
@@ -137,5 +151,27 @@ export class LocalStorageAdapter implements Storage {
 
   async countGames(accountId: string): Promise<number> {
     return (await this.db).countFromIndex('games', 'accountId', accountId);
+  }
+
+  // -------------------------------------------------------------- sync bookkeeping (used by the sync engine only)
+
+  async getBase(id: string): Promise<SyncBase | undefined> {
+    return (await this.db).get('syncBase', id);
+  }
+
+  async putBase(base: SyncBase): Promise<void> {
+    await (await this.db).put('syncBase', base);
+  }
+
+  async deleteBase(id: string): Promise<void> {
+    await (await this.db).delete('syncBase', id);
+  }
+
+  async pendingDeletes(): Promise<string[]> {
+    return ((await (await this.db).get('syncMeta', 'pendingDeletes')) as string[] | undefined) ?? [];
+  }
+
+  async setPendingDeletes(ids: string[]): Promise<void> {
+    await (await this.db).put('syncMeta', ids, 'pendingDeletes');
   }
 }

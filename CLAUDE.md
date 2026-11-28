@@ -35,8 +35,17 @@ All frontend commands run in `frontend/`:
 - `npm run lint` / `npm run format` — ESLint + Prettier check / write
 - `npm run build` — production build into `frontend/dist`
 - `npm run test:e2e` — Playwright: desktop Chromium + WebKit iPad Pro 11 (one-time: `npx playwright install chromium webkit`)
-- `cd backend && uvicorn app.main:app --reload` (from phase 3)
+- Backend (in `backend/`): `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt -r requirements-dev.txt`, then `DATA_DIR=./data APP_PASSWORD=dev .venv/bin/uvicorn app.main:create_app --factory --reload`; tests `.venv/bin/pytest`, lint `.venv/bin/ruff check app tests && .venv/bin/ruff format --check app tests`
+- Frontend against the backend: `BACKEND_URL=http://localhost:8000 npm run dev` (all `/api` goes to the backend; sync on)
+- `npm run test:e2e` also runs the `server-*` projects: it builds the app and starts the backend on port 8765 with a fresh `backend/.e2e-data` and password `e2e-password`
+- Deployment: `Dockerfile`, `docker-compose.yml`, `Caddyfile.example`, `docs/DEPLOY.md` (home server/NAS, Tailscale or own domain)
 - `npx tsx scripts/epub-to-course.ts <unzipped-epub> <out.chessrep.json> --title T --side white --root "1.d4"` — convert a chess book the user owns (New in Chess/Calibre EPUB layout) into a course. Output goes to the git-ignored `/courses/`; books (`*.epub`) and courses made from them are never committed.
+
+## Sync (phase 3)
+- Local-first: `storage` writes IndexedDB first; `storage/sync.svelte.ts` pushes `diffCourse(base, local)` as fine-grained ops and adopts the server's merged course. Without a backend (`/api/health` not answering as chessrep) it stays in `local` mode.
+- Last-write-wins per meta field, position, edge (fromKey+uci) and analysis, stamped with the course's edit time. `core/sync-ops.ts` and `backend/app/sync_ops.py` must stay identical in behaviour: both are tested against `testdata/sync-vectors.json`. Change one, change both, and add a vector.
+- All writes of one course go through `sync.lock(id)`; the open page saves with `saveCourse` (snapshot taken inside the lock) and `CourseSession.receive` replays unsaved edits on top of newer versions. Never write a course to IndexedDB outside this path.
+- The sync badge must turn "pending" synchronously on any edit or delete (`markDirty` / `beginChange`), or users (and tests) see "Synced" before anything was sent.
 
 ## Your games (`#/games`, SPEC §3.5, pulled forward before phases 3 and 4)
 - Accounts and games live in IndexedDB (`accounts`, `games` stores, DB version 2). Several accounts per site are allowed.

@@ -1,0 +1,14 @@
+# Copy to ./Caddyfile and put your own host name below.
+# Caddy fetches and renews the HTTPS certificate automatically (ports 80 and 443
+# must reach this machine). HTTPS is required for the iPad home-screen app.
+chess.example.com {
+	encode zstd gzip
+	reverse_proxy chessrep:8000
+	header {
+		# Cross-origin isolation for multi-threaded Stockfish (the app sends these too).
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Embedder-Policy "require-corp"
+		Strict-Transport-Security "max-age=31536000"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+}

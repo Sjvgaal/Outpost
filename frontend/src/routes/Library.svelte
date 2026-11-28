@@ -4,7 +4,8 @@
   import CourseTile, { type TileAction } from '../components/CourseTile.svelte';
   import NewCourseDialog from '../components/NewCourseDialog.svelte';
   import Dialog from '../components/Dialog.svelte';
-  import { storage, type CourseSummary } from '../storage';
+  import { storage, sync, type CourseSummary } from '../storage';
+  import SyncBadge from '../components/SyncBadge.svelte';
   import { duplicateCourse } from '../core/course';
   import { courseFileName, parseCourseFile, serializeCourse } from '../core/course-file';
   import { courseFromPgn, exportPgn } from '../core/pgn';
@@ -31,7 +32,11 @@
   async function refresh() {
     courses = await storage.listCourses();
   }
-  void refresh();
+  // Reload when sync brings in changes from other devices.
+  $effect(() => {
+    void sync.version;
+    void refresh();
+  });
 
   async function withCourse(id: string, fn: (c: Course) => Promise<void> | void) {
     const c = await storage.getCourse(id);
@@ -157,6 +162,7 @@
 
 <header class="lib-header">
   <h1>chessrep</h1>
+  <SyncBadge />
   <div class="actions">
     <button class="primary" onclick={() => (newOpen = true)} data-testid="new-course">New course</button>
     <button onclick={importCourse} data-testid="import-course">Import course</button>
