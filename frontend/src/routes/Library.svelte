@@ -10,7 +10,7 @@
   import { courseFromPgn, exportPgn } from '../core/pgn';
   import type { Course, Side } from '../core/types';
   import { downloadText, imageToDataUrl, pickFile } from '../lib/files';
-  import { courseHref, router } from '../lib/router.svelte';
+  import { courseHref, gamesHref, router } from '../lib/router.svelte';
   import { toasts } from '../lib/toast.svelte';
   import { ms } from '../lib/motion';
 
@@ -161,6 +161,7 @@
     <button class="primary" onclick={() => (newOpen = true)} data-testid="new-course">New course</button>
     <button onclick={importCourse} data-testid="import-course">Import course</button>
     <button onclick={pickPgn}>Import PGN</button>
+    <a class="button" href={gamesHref()} data-testid="my-games">My games</a>
   </div>
 </header>
 

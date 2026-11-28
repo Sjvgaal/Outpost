@@ -29,9 +29,11 @@ export interface ExplorerData extends Wdl {
   opening?: { eco: string; name: string };
 }
 
-/** A popular explorer move that is not in the repertoire (gap finder). Never saved. */
+/** A popular explorer move, or one met in your games, that is not in the repertoire. Never saved. */
 export interface GapEdge extends Edge {
   gap: true;
+  /** How often you met this move in your own games. */
+  met?: number;
 }
 
 export function isGap(edge: Edge): edge is GapEdge {
@@ -101,6 +103,8 @@ export function buildRows(
   explorer?: ExplorerData,
   opts: RowOptions = DEFAULT_ROW_OPTIONS,
   book = reachableKeys(course),
+  /** Moves played from the anchor in your own games (uci → count). Unprepared ones become gap rows first. */
+  mine?: ReadonlyMap<string, { san: string; games: number }>,
 ): Rows {
   const stats = new Map((explorer?.moves ?? []).map((m) => [m.uci, m]));
   const games = (e: Edge) => stats.get(e.uci)?.total ?? -1;
@@ -114,10 +118,20 @@ export function buildRows(
 
   const known = new Set(rows.map((e) => e.uci));
   const gaps: GapEdge[] = [];
+  const pos = positionFromKey(anchorKey);
+  // Moves you actually met but have not prepared, most frequent first.
+  for (const [uci, m] of [...(mine ?? [])].sort((a, b) => b[1].games - a[1].games).slice(0, 8)) {
+    if (known.has(uci)) continue;
+    const move = parseSan(pos, m.san);
+    if (!move) continue;
+    const { played } = playLegal(pos, move);
+    gaps.push({ ...played, note: '', tags: [], main: false, order: 2_000_000 + gaps.length, gap: true, met: m.games });
+    known.add(uci);
+  }
+  const mineGaps = gaps.length;
   if (explorer && opts.gapCount > 0 && explorer.total > 0) {
-    const pos = positionFromKey(anchorKey);
     for (const m of explorer.moves) {
-      if (gaps.length >= opts.gapCount) break;
+      if (gaps.length - mineGaps >= opts.gapCount) break;
       if (known.has(m.uci) || m.total / explorer.total < opts.minShare) continue;
       const move = parseSan(pos, m.san);
       if (!move) continue;

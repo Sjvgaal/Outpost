@@ -3,11 +3,13 @@
  *   #/                          library
  *   #/course/<id>               course page at the root
  *   #/course/<id>/<uci>.<uci>   course page with the anchor after those moves
+ *   #/games                     your games: accounts and the repertoire report
  */
-export type Route = { name: 'library' } | { name: 'course'; id: string; path: string[] };
+export type Route = { name: 'library' } | { name: 'games' } | { name: 'course'; id: string; path: string[] };
 
 function parse(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  if (parts[0] === 'games') return { name: 'games' };
   if (parts[0] === 'course' && parts[1]) {
     return { name: 'course', id: decodeURIComponent(parts[1]), path: parts[2] ? parts[2].split('.') : [] };
   }
@@ -34,5 +36,6 @@ class Router {
 export const router = new Router();
 
 export const libraryHref = () => '#/';
+export const gamesHref = () => '#/games';
 export const courseHref = (id: string, path: readonly string[] = []) =>
   `#/course/${encodeURIComponent(id)}${path.length ? '/' + path.join('.') : ''}`;

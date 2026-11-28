@@ -24,6 +24,7 @@
   import { formatSanLine } from '../core/moves';
   import { isTransposition, type Edge } from '../core/types';
   import { isGap, type ExplorerData, type ExplorerMove } from '../core/explorer';
+  import { scorePct, type MoveTally } from '../core/games';
   import EngineLines from './EngineLines.svelte';
   import { engine, type Analysis } from '../engine/manager.svelte';
   import { keyToFen } from '../core/fen-key';
@@ -45,6 +46,8 @@
     /** Explorer stats for this row's move, and the anchor's explorer data. */
     stats?: ExplorerMove | undefined;
     explorer?: ExplorerData | undefined;
+    /** Your own games with this move from the anchor. */
+    mine?: MoveTally | undefined;
     /** Open the focused view (Analyse / Play vs computer). */
     onfocus?: (req: FocusRequest) => void;
     /** This row owns the engine (the last row touched) and the engine is on. */
@@ -62,6 +65,7 @@
     edge,
     stats,
     explorer,
+    mine,
     orientation,
     showArrows,
     onadvance,
@@ -316,6 +320,17 @@
         <span class="db">{explorer.db === 'masters' ? 'Masters' : 'Lichess'}</span>
       </div>
     {/if}
+    {#if mine}
+      <div class="stats mine" data-testid="row-mine">
+        <span>You: <strong>{mine.games}</strong> game{mine.games === 1 ? '' : 's'} · {scorePct(mine)}%</span>
+        <span class="wdl" aria-label="Your wins {mine.win}, draws {mine.draw}, losses {mine.loss}">
+          <span class="win" style:flex-grow={mine.win}>{mine.win || ''}</span>
+          <span class="d" style:flex-grow={mine.draw}>{mine.draw || ''}</span>
+          <span class="loss" style:flex-grow={mine.loss}>{mine.loss || ''}</span>
+        </span>
+        <span class="db">your games</span>
+      </div>
+    {/if}
     {#if tpLine}
       <p class="tp-line" data-testid="transposes-to">Same position as <strong>{tpLine}</strong></p>
     {/if}
@@ -556,6 +571,14 @@
     flex-basis: 0;
     text-align: center;
     overflow: hidden;
+  }
+  .wdl .win {
+    background: #48bb78;
+    color: #fff;
+  }
+  .wdl .loss {
+    background: #e05252;
+    color: #fff;
   }
   .wdl .w {
     background: #f4f4f4;

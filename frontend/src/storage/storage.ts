@@ -4,6 +4,7 @@
  * to IndexedDB or fetch directly.
  */
 import type { Course, Cover, Side } from '../core/types';
+import type { GameAccount, GameRecord, GamesPeriod, Speed } from '../core/games';
 
 export interface CourseSummary {
   id: string;
@@ -31,6 +32,13 @@ export interface Prefs {
   playMoveMs: number;
   playStyle: 'human' | 'engine';
   playMinGames: number;
+  /** "My games" filters, used on the course page and in the report. */
+  gamesSpeeds: Speed[];
+  gamesRatedOnly: boolean;
+  /** Only count games from this period (the last N months, or since gamesFrom). */
+  gamesPeriod: GamesPeriod;
+  gamesFrom: string;
+  showMyGames: boolean;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -43,6 +51,11 @@ export const DEFAULT_PREFS: Prefs = {
   playMoveMs: 1000,
   playStyle: 'human',
   playMinGames: 20,
+  gamesSpeeds: ['bullet', 'blitz', 'rapid', 'classical', 'correspondence'],
+  gamesRatedOnly: false,
+  gamesPeriod: 'all',
+  gamesFrom: '',
+  showMyGames: true,
 };
 
 export interface ExplorerCacheEntry {
@@ -62,4 +75,12 @@ export interface Storage {
   setPrefs(prefs: Prefs): Promise<void>;
   getExplorerCache(key: string): Promise<ExplorerCacheEntry | undefined>;
   putExplorerCache(entry: ExplorerCacheEntry): Promise<void>;
+  listAccounts(): Promise<GameAccount[]>;
+  putAccount(account: GameAccount): Promise<void>;
+  /** Deletes the account and its games. */
+  deleteAccount(id: string): Promise<void>;
+  putGames(games: GameRecord[]): Promise<void>;
+  /** Games, optionally only those where you played `color`. */
+  listGames(color?: Side): Promise<GameRecord[]>;
+  countGames(accountId: string): Promise<number>;
 }

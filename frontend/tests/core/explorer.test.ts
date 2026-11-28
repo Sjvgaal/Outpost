@@ -76,3 +76,31 @@ describe('explorer rows', () => {
     expect(r.gaps.map((e) => e.san)).toEqual(['Bb4+']);
   });
 });
+
+describe('gap rows from your own games', () => {
+  it('lists unprepared moves you met first, then popular explorer moves', () => {
+    const c = createCourse({ title: 'x', side: 'white', rootLine: '1.d4' });
+    addSan(c, 'd5 Nf3');
+    const data = normalizeExplorer(
+      rootKey(c),
+      'lichess',
+      raw([
+        ['g8f6', 'Nf6', 500],
+        ['d7d5', 'd5', 300],
+        ['e7e6', 'e6', 100],
+      ]),
+    );
+    data.total = 900;
+    const mine = new Map([
+      ['f7f5', { san: 'f5', games: 3 }],
+      ['g8f6', { san: 'Nf6', games: 7 }],
+      ['d7d5', { san: 'd5', games: 10 }], // in the book: not a gap
+    ]);
+    const r = buildRows(c, rootKey(c), data, { gapCount: 5, minShare: 0.02 }, undefined, mine);
+    expect(r.gaps.map((g) => [g.san, g.met])).toEqual([
+      ['Nf6', 7],
+      ['f5', 3],
+      ['e6', undefined],
+    ]);
+  });
+});

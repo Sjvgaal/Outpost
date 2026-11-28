@@ -33,6 +33,9 @@
   import { turnOfKey } from '../core/fen-key';
   import { isTransposition, type Edge, type ExplorerDb } from '../core/types';
   import { buildRows, type ExplorerData } from '../core/explorer';
+  import { analyseGames, filterGames, periodLabel, scorePct, type CourseGames } from '../core/games';
+  import { myGames } from '../games/my-games.svelte';
+  import { gamesHref } from '../lib/router.svelte';
   import { explorer } from '../explorer/client.svelte';
 
   interface Props {
@@ -74,6 +77,9 @@
 
   onDestroy(() => void session?.flush());
 
+  /** Your own games compared with this course (see My games). */
+  let mine = $state.raw<CourseGames | undefined>();
+
   /** Explorer data for the anchor (undefined while loading or when the explorer is unavailable). */
   let explorerFor = $state<{ key: string; db: ExplorerDb; data: ExplorerData | undefined } | undefined>();
   const view = $derived.by(() => {
@@ -96,7 +102,15 @@
         ? explorerFor.data
         : undefined;
     // Book moves and transpositions by popularity, then popular moves that are not in the repertoire.
-    const built = buildRows(course, anchorKey, ex, { gapCount: prefs.value.gapCount, minShare: 0.02 }, session.book);
+    const mineHere = prefs.value.showMyGames ? mine?.positions.get(anchorKey) : undefined;
+    const built = buildRows(
+      course,
+      anchorKey,
+      ex,
+      { gapCount: prefs.value.gapCount, minShare: 0.02 },
+      session.book,
+      mineHere?.moves,
+    );
     return {
       course,
       resolved,
@@ -106,6 +120,7 @@
       rootSans: root.moves.map((m) => m.san),
       rows: [...built.rows, ...built.gaps],
       bookRows: built.rows.length,
+      mineHere,
       stats: built.stats,
       explorer: ex,
       alternatives,
@@ -129,6 +144,40 @@
     let cancelled = false;
     void explorer.get(key, $state.snapshot(settings)).then((data) => {
       if (!cancelled) explorerFor = { key, db, data };
+    });
+    return () => {
+      cancelled = true;
+    };
+  });
+
+  // Recompute "my games" only when the course's moves change (not on note edits).
+  const graphSig = $derived.by(() => {
+    if (!session) return '';
+    void session.rev;
+    let edges = 0;
+    for (const list of Object.values(session.course.edges)) edges += list.length;
+    return `${session.course.id}|${session.book.size}|${edges}`;
+  });
+
+  $effect(() => {
+    void graphSig;
+    void myGames.version;
+    const filter = {
+      speeds: prefs.value.gamesSpeeds,
+      ratedOnly: prefs.value.gamesRatedOnly,
+      period: prefs.value.gamesPeriod,
+      from: prefs.value.gamesFrom,
+    };
+    const s = session;
+    if (!s || !prefs.value.showMyGames) {
+      mine = undefined;
+      return;
+    }
+    let cancelled = false;
+    void myGames.games(s.course.side).then((all) => {
+      if (cancelled) return;
+      const games = filterGames(all, filter);
+      mine = games.length ? analyseGames(s.course, games, s.book) : undefined;
     });
     return () => {
       cancelled = true;
@@ -272,6 +321,13 @@
           <label>
             <input
               type="checkbox"
+              checked={prefs.value.showMyGames}
+              onchange={(e) => prefs.set('showMyGames', e.currentTarget.checked)}
+            /> Show my results from my own games
+          </label>
+          <label>
+            <input
+              type="checkbox"
               checked={prefs.value.gapCount > 0}
               onchange={(e) => prefs.set('gapCount', e.currentTarget.checked ? 5 : 0)}
             /> Show popular moves not in my repertoire
@@ -309,6 +365,16 @@
         </button>
       {/each}
     </nav>
+    {#if view.mineHere}
+      <p class="opening" data-testid="anchor-mine">
+        Your games here: <strong>{view.mineHere.games}</strong> · {scorePct(view.mineHere)}%
+        <span class="muted">+{view.mineHere.win} ={view.mineHere.draw} −{view.mineHere.loss}</span>
+        {#if periodLabel(prefs.value.gamesPeriod, prefs.value.gamesFrom)}
+          <span class="muted">({periodLabel(prefs.value.gamesPeriod, prefs.value.gamesFrom)})</span>
+        {/if}
+        · <a href={gamesHref()}>report</a>
+      </p>
+    {/if}
     {#if view.explorer?.opening}
       <p class="opening" data-testid="opening">
         {view.explorer.opening.eco} · {view.explorer.opening.name}
@@ -425,6 +491,7 @@
           anchorPly={view.anchorPly}
           {edge}
           stats={view.stats.get(edge.uci)}
+          mine={view.mineHere?.moves.get(edge.uci)}
           explorer={view.explorer}
           {orientation}
           showArrows={prefs.value.showArrows}

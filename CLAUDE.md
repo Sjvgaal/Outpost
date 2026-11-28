@@ -38,6 +38,13 @@ All frontend commands run in `frontend/`:
 - `cd backend && uvicorn app.main:app --reload` (from phase 3)
 - `npx tsx scripts/epub-to-course.ts <unzipped-epub> <out.chessrep.json> --title T --side white --root "1.d4"` — convert a chess book the user owns (New in Chess/Calibre EPUB layout) into a course. Output goes to the git-ignored `/courses/`; books (`*.epub`) and courses made from them are never committed.
 
+## Your games (`#/games`, SPEC §3.5, pulled forward before phases 3 and 4)
+- Accounts and games live in IndexedDB (`accounts`, `games` stores, DB version 2). Several accounts per site are allowed.
+- Lichess: NDJSON export streamed oldest-first from `lichessSince`, so syncs resume. Optional "Log in with Lichess" (OAuth PKCE, client id `chessrep`, no scopes) raises the rate from 20 to 60 games/s; the user token stays on the device. PKCE uses the pure-JS SHA-256 in `core/sha256.ts` because `crypto.subtle` is missing on plain-HTTP LAN.
+- Chess.com: public monthly archives; finished months are fetched once (`chesscomDone`), the current month every sync.
+- `core/games.ts` is the pure part: import normalisers, `analyseGames` (where each game left the book and who left it; results per position and move) and `groupDepartures`. A move into any book position counts as in book (transpositions), consistent with the graph.
+- E2E tests mock lichess.org and api.chess.com; never commit real players' games as fixtures.
+
 ## Core library map (`frontend/src/core`)
 - `fen-key.ts` — normalised position keys
 - `moves.ts` — UCI/SAN helpers; course files store castling as standard UCI (`e1g1`), chessops uses `e1h1` internally

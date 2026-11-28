@@ -1,0 +1,240 @@
+import { describe, expect, it } from 'vitest';
+import { createCourse, rootKey } from '../../src/core/course';
+import {
+  analyseGames,
+  filterGames,
+  periodLabel,
+  fromChesscom,
+  fromLichess,
+  groupDepartures,
+  scorePct,
+  type GameAccount,
+  type GameRecord,
+} from '../../src/core/games';
+import { addSan, keyAfterSan } from './helpers';
+import { parseSanLine, startPosition } from '../../src/core/moves';
+
+const lichessAccount: GameAccount = { id: 'a1', site: 'lichess', username: 'MeOnLichess', addedAt: '', gameCount: 0 };
+const chesscomAccount: GameAccount = {
+  id: 'a2',
+  site: 'chesscom',
+  username: 'MeOnChessCom',
+  addedAt: '',
+  gameCount: 0,
+};
+
+// Synthetic fixtures in the shape of the real APIs (no real players).
+const lichessGame = {
+  id: 'AbCdEfGh',
+  rated: true,
+  variant: 'standard',
+  speed: 'blitz',
+  createdAt: 1794956731049,
+  status: 'resign',
+  players: {
+    white: { user: { name: 'MeOnLichess', id: 'meonlichess' }, rating: 2001 },
+    black: { user: { name: 'Opponent1', id: 'opponent1' }, rating: 1990 },
+  },
+  winner: 'white',
+  opening: { eco: 'D02', name: "Queen's Pawn Game", ply: 3 },
+  moves: 'd4 d5 Nf3 Nf6 g3 e6',
+};
+
+const chesscomGame = {
+  url: 'https://www.chess.com/game/live/1',
+  pgn: '[Event "Live Chess"]\n[White "Opponent2"]\n[Black "meonchesscom"]\n[Result "1/2-1/2"]\n\n1. d4 {[%clk 0:02:59.9]} 1... Nf6 {[%clk 0:02:59]} 2. c4 e6 1/2-1/2',
+  end_time: 1704139243,
+  rated: true,
+  time_class: 'rapid',
+  rules: 'chess',
+  initial_setup: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+  uuid: 'u-1',
+  white: { username: 'Opponent2', rating: 1500, result: 'agreed' },
+  black: { username: 'meonchesscom', rating: 1510, result: 'agreed' },
+};
+
+describe('game import', () => {
+  it('reads Lichess NDJSON games', () => {
+    expect(fromLichess(lichessGame, lichessAccount)).toEqual({
+      id: 'lichess:AbCdEfGh',
+      site: 'lichess',
+      accountId: 'a1',
+      url: 'https://lichess.org/AbCdEfGh',
+      playedAt: new Date(1794956731049).toISOString(),
+      speed: 'blitz',
+      rated: true,
+      white: { name: 'MeOnLichess', rating: 2001 },
+      black: { name: 'Opponent1', rating: 1990 },
+      myColor: 'white',
+      result: '1-0',
+      moves: 'd4 d5 Nf3 Nf6 g3 e6',
+    });
+  });
+
+  it('skips Lichess variants, custom starts and aborted games', () => {
+    expect(fromLichess({ ...lichessGame, variant: 'chess960' }, lichessAccount)).toBeUndefined();
+    expect(fromLichess({ ...lichessGame, initialFen: '8/8/8/8/8/8/8/8 w - - 0 1' }, lichessAccount)).toBeUndefined();
+    expect(fromLichess({ ...lichessGame, status: 'aborted' }, lichessAccount)).toBeUndefined();
+    expect(fromLichess({ ...lichessGame, status: 'draw', winner: undefined }, lichessAccount)?.result).toBe('1/2-1/2');
+  });
+
+  it('reads Chess.com archive games (case-insensitive username, PGN with clocks)', () => {
+    const g = fromChesscom(chesscomGame, chesscomAccount)!;
+    expect(g).toMatchObject({
+      id: 'chesscom:u-1',
+      myColor: 'black',
+      result: '1/2-1/2',
+      speed: 'rapid',
+      moves: 'd4 Nf6 c4 e6',
+    });
+    expect(fromChesscom({ ...chesscomGame, rules: 'chess960' }, chesscomAccount)).toBeUndefined();
+    expect(
+      fromChesscom(
+        {
+          ...chesscomGame,
+          white: { ...chesscomGame.white, result: 'win' },
+          black: { ...chesscomGame.black, result: 'resigned' },
+        },
+        chesscomAccount,
+      )?.result,
+    ).toBe('1-0');
+    expect(fromChesscom({ ...chesscomGame, time_class: 'daily' }, chesscomAccount)?.speed).toBe('correspondence');
+  });
+});
+
+let n = 0;
+function game(moves: string, myColor: 'white' | 'black', result: GameRecord['result']): GameRecord {
+  return {
+    id: `t:${n++}`,
+    site: 'lichess',
+    accountId: 'a1',
+    url: '',
+    playedAt: new Date(2026, 0, n).toISOString(),
+    speed: 'blitz',
+    rated: true,
+    white: { name: 'w' },
+    black: { name: 'b' },
+    myColor,
+    result,
+    moves,
+  };
+}
+
+describe('repertoire check', () => {
+  const course = () => {
+    const c = createCourse({ title: 'x', side: 'white', rootLine: '1.d4' });
+    addSan(c, 'd5 Nf3 Nf6 g3');
+    addSan(c, 'Nf6 Nf3 g6 g3');
+    return c;
+  };
+
+  it('finds where the game left the book and who left it', () => {
+    const c = course();
+    const games = [
+      game('d4 d5 Nf3 Nf6 g3 e6', 'white', '1-0'), // end of book after 3.g3 (no Black moves stored)
+      game('d4 d5 Nf3 Nf6 c4 e6', 'white', '0-1'), // I played 3.c4 instead of 3.g3
+      game('d4 d5 Nf3 c5 dxc5', 'white', '1/2-1/2'), // opponent played 2...c5
+      game('e4 e5', 'white', '1-0'), // not in this course
+      game('d4 d5', 'black', '0-1'), // wrong colour: ignored
+    ];
+    const r = analyseGames(c, games);
+    expect(r.checks).toHaveLength(4);
+    expect(r.total).toEqual({ games: 3, win: 1, draw: 1, loss: 1 });
+    const [a, b, d, e] = r.checks;
+    expect(a!.endOfBook).toMatchObject({ ply: 5 });
+    expect(a!.bookPlies).toBe(4);
+    expect(b!.left).toMatchObject({ ply: 4, san: 'c4', by: 'me', expected: ['g3'] });
+    expect(d!.left).toMatchObject({ ply: 3, san: 'c5', by: 'opponent', expected: ['Nf6'] });
+    expect(e!.inCourse).toBe(false);
+  });
+
+  it('counts transpositions into the book as staying in it', () => {
+    const c = course();
+    // 1.d4 Nf6 2.Nf3 d5 is not stored, but lands on 1.d4 d5 2.Nf3 Nf6.
+    const r = analyseGames(c, [game('d4 Nf6 Nf3 d5 g3 c6', 'white', '1-0')]);
+    expect(r.checks[0]!.left).toBeUndefined();
+    expect(r.checks[0]!.endOfBook).toBeDefined();
+  });
+
+  it('enters the course by transposition into the root', () => {
+    const c = createCourse({ title: 'x', side: 'white', rootLine: '1.d4 Nf6 2.c4' });
+    addSan(c, 'e6 Nc3');
+    const r = analyseGames(c, [game('c4 Nf6 d4 e6 Nc3 Bb4', 'white', '1-0')]);
+    expect(r.checks[0]).toMatchObject({ inCourse: true, rootPly: 3 });
+  });
+
+  it('tallies results per position and move, including moves outside the book', () => {
+    const c = course();
+    const r = analyseGames(c, [
+      game('d4 d5 Nf3 c5', 'white', '1-0'),
+      game('d4 d5 Nf3 c5', 'white', '0-1'),
+      game('d4 Nf6 Nf3 g6 g3', 'white', '1/2-1/2'),
+    ]);
+    const root = r.positions.get(rootKey(c))!;
+    expect(root).toMatchObject({ games: 3, win: 1, draw: 1, loss: 1 });
+    expect(root.moves.get('d7d5')).toMatchObject({ san: 'd5', games: 2, win: 1, loss: 1 });
+    const afterNf3 = r.positions.get(keyAfterSan(rootKey(c), 'd5 Nf3'))!;
+    expect(afterNf3.moves.get('c7c5')).toMatchObject({ san: 'c5', games: 2 });
+    expect(scorePct(root)).toBe(50);
+  });
+
+  it('groups departures by position and move', () => {
+    const c = course();
+    const r = analyseGames(c, [
+      game('d4 d5 Nf3 c5', 'white', '1-0'),
+      game('d4 d5 Nf3 c5', 'white', '0-1'),
+      game('d4 d5 Nf3 Nf6 c4', 'white', '1-0'),
+    ]);
+    const groups = groupDepartures(r.checks);
+    expect(groups.map((g) => [g.by, g.san, g.games])).toEqual([
+      ['opponent', 'c5', 2],
+      ['me', 'c4', 1],
+    ]);
+    const afterD5Nf3 = parseSanLine(startPosition(), '1.d4 d5 2.Nf3').moves.at(-1)!.to;
+    expect(groups[0]!.fromKey).toBe(afterD5Nf3);
+  });
+});
+
+describe('games filter', () => {
+  const now = new Date('2026-11-28T12:00:00Z');
+  const at = (iso: string, extra: Partial<GameRecord> = {}): GameRecord => ({
+    ...game('d4', 'white', '1-0'),
+    playedAt: iso,
+    ...extra,
+  });
+  const games = [
+    at('2026-11-01T10:00:00Z'),
+    at('2026-07-01T10:00:00Z'),
+    at('2025-06-01T10:00:00Z'),
+    at('2026-11-02T10:00:00Z', { speed: 'bullet' }),
+    at('2026-11-03T10:00:00Z', { rated: false }),
+  ];
+  const base = { speeds: ['blitz', 'bullet'] as const, ratedOnly: false, period: 'all' as const, from: '' };
+
+  it('keeps everything for all time', () => {
+    expect(filterGames(games, { ...base, speeds: [...base.speeds] }, now)).toHaveLength(5);
+  });
+
+  it('keeps the last N months', () => {
+    expect(filterGames(games, { ...base, speeds: [...base.speeds], period: '3' }, now)).toHaveLength(3);
+    expect(filterGames(games, { ...base, speeds: [...base.speeds], period: '6' }, now)).toHaveLength(4);
+    expect(filterGames(games, { ...base, speeds: [...base.speeds], period: '24' }, now)).toHaveLength(5);
+  });
+
+  it('keeps games since a date, from the start of that day', () => {
+    const r = filterGames(games, { ...base, speeds: [...base.speeds], period: 'custom', from: '2026-11-02' }, now);
+    expect(r.map((g) => g.playedAt.slice(0, 10))).toEqual(['2026-11-02', '2026-11-03']);
+    // An unreadable date means no date limit.
+    expect(filterGames(games, { ...base, speeds: [...base.speeds], period: 'custom', from: '' }, now)).toHaveLength(5);
+  });
+
+  it('combines period with speed and rated filters', () => {
+    expect(filterGames(games, { speeds: ['blitz'], ratedOnly: true, period: '6', from: '' }, now)).toHaveLength(2);
+  });
+
+  it('labels the period', () => {
+    expect(periodLabel('all', '')).toBe('');
+    expect(periodLabel('6', '')).toBe('last 6 months');
+    expect(periodLabel('custom', '2026-09-01')).toMatch(/^since .*2026/);
+  });
+});
