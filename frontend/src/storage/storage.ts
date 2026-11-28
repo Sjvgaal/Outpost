@@ -6,6 +6,7 @@
 import type { Course, Cover, Side } from '../core/types';
 import type { GameAccount, GameRecord, GamesPeriod, Speed } from '../core/games';
 import type { Card } from '../core/srs';
+import type { Idea } from '../core/ideas';
 
 export interface CourseSummary {
   id: string;
@@ -91,4 +92,9 @@ export interface Storage {
   getCards(courseId: string): Promise<Record<string, Card>>;
   /** Store updated cards (merged per card, later edit wins) and queue them for sync. */
   putCards(courseId: string, cards: Card[]): Promise<void>;
+  /** Idea notes (not deleted ones). */
+  listIdeas(): Promise<Idea[]>;
+  putIdea(idea: Idea): Promise<void>;
+  /** Deletes an idea (kept as a tombstone so the deletion syncs). */
+  deleteIdea(id: string): Promise<void>;
 }

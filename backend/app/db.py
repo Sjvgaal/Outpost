@@ -23,6 +23,11 @@ CREATE TABLE IF NOT EXISTS training (
   cards TEXT NOT NULL,
   revision INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS ideas (
+  id TEXT PRIMARY KEY,
+  json TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS explorer_cache (
   key TEXT PRIMARY KEY,
   fetched_at REAL NOT NULL,
@@ -83,6 +88,21 @@ class Database:
         self.conn.execute(
             "INSERT OR REPLACE INTO training (course_id, cards, revision) VALUES (?, ?, ?)",
             (cid, json.dumps(cards, separators=(",", ":")), revision),
+        )
+
+    # -------------------------------------------------------------- idea notes
+
+    def list_ideas(self) -> list[dict[str, Any]]:
+        return [json.loads(r[0]) for r in self.conn.execute("SELECT json FROM ideas ORDER BY id").fetchall()]
+
+    def get_idea(self, iid: str) -> dict[str, Any] | None:
+        row = self.conn.execute("SELECT json FROM ideas WHERE id = ?", (iid,)).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def save_idea(self, idea: dict[str, Any]) -> None:
+        self.conn.execute(
+            "INSERT OR REPLACE INTO ideas (id, json, updated_at) VALUES (?, ?, ?)",
+            (idea["id"], json.dumps(idea, separators=(",", ":")), idea["updatedAt"]),
         )
 
     # -------------------------------------------------------------- explorer cache

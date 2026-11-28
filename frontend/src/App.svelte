@@ -3,6 +3,9 @@
   import Course from './routes/Course.svelte';
   import Games from './routes/Games.svelte';
   import Trainer from './routes/Trainer.svelte';
+  import Ideas from './routes/Ideas.svelte';
+  import IdeaPage from './routes/IdeaPage.svelte';
+  import Search from './routes/Search.svelte';
   import { finishLichessLogin } from './games/accounts';
   import Login from './routes/Login.svelte';
   import { sync } from './storage';
@@ -27,6 +30,14 @@
   {#key router.route.id + router.route.path.join('.')}
     <Trainer id={router.route.id} path={router.route.path} />
   {/key}
+{:else if router.route.name === 'ideas'}
+  <Ideas />
+{:else if router.route.name === 'idea'}
+  {#key router.route.title}
+    <IdeaPage title={router.route.title} />
+  {/key}
+{:else if router.route.name === 'search'}
+  <Search query={router.route.query} />
 {:else if router.route.name === 'games'}
   <Games />
 {:else}

@@ -36,7 +36,7 @@
   import { buildRows, type ExplorerData } from '../core/explorer';
   import { analyseGames, filterGames, periodLabel, scorePct, type CourseGames } from '../core/games';
   import { myGames } from '../games/my-games.svelte';
-  import { gamesHref, trainHref } from '../lib/router.svelte';
+  import { gamesHref, searchHref, trainHref } from '../lib/router.svelte';
   import { counts as trainerCounts } from '../core/trainer';
   import type { Card } from '../core/srs';
   import { explorer } from '../explorer/client.svelte';
@@ -296,6 +296,7 @@
       <span class="save-state" data-state={session.saving} title="Save state">
         {session.saving === 'saved' ? 'Saved' : session.saving === 'pending' ? 'Saving…' : 'Not saved'}
       </span>
+      <a class="button icon" href={searchHref()} aria-label="Search notes" title="Search notes">🔍</a>
       <button class="icon" onclick={() => (flipped = !flipped)} aria-label="Flip boards" title="Flip boards">⇅</button>
       {#if train && train.total > 0}
         <a

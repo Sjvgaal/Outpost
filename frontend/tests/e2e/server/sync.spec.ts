@@ -174,3 +174,24 @@ test('trainer progress made on one device shows on the other', async ({ browser 
   await openCourse(ipad, title);
   await expect(ipad.getByTestId('train-button')).toContainText(/^Train$/);
 });
+
+test('idea notes sync between devices', async ({ browser }) => {
+  test.setTimeout(60_000);
+  const title = unique('Idea');
+  const desktop = await device(browser, contexts);
+  await desktop.goto('/#/ideas');
+  await desktop.getByTestId('new-idea-title').fill(title);
+  await desktop.getByTestId('new-idea').click();
+  await desktop
+    .getByTestId('idea-body')
+    .getByRole('button', { name: /plans, typical/i })
+    .click();
+  await desktop.getByTestId('note-textarea').fill('Written on the desktop');
+  await desktop.getByTestId('note-textarea').press('Escape');
+  await desktop.goto('/');
+  await expect(desktop.getByTestId('sync-badge')).toHaveAttribute('data-status', 'synced', { timeout: 15_000 });
+
+  const ipad = await device(browser, contexts);
+  await ipad.goto(`/#/idea/${encodeURIComponent(title)}`);
+  await expect(ipad.getByTestId('idea-body')).toContainText('Written on the desktop');
+});

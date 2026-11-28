@@ -52,6 +52,11 @@ All frontend commands run in `frontend/`:
 - SM-2 scheduling in `core/srs.ts`: first try = good, second try = hard, answer shown = again; at `critical` positions with a note the plan is asked first and its self-grade counts (`worse`). Practice mode never reschedules.
 - Opponent replies are book moves weighted by `pressure` (due cards, lapses, new cards below). Cards live in the `training` store, are never exported (SPEC §11.4) and sync per card, later `updatedAt` wins (`mergeCards`, mirrored by `merge_cards` in the backend).
 
+## Idea notes and search (phase 6)
+- `core/ideas.ts`: ideas (`[[Title]]` / `[[Title|label]]` wikilinks, matched case-insensitively), backlinks and search. `lib/markdown.ts` renders wikilinks everywhere as `#/idea/<title>` links; clicking a link in a row's notes must not advance the row.
+- Search and backlinks run over every note of every course: never call `pathTo` per note. Lines come from a one-pass `pathIndex` per course (WeakMap) and are only resolved for hits (3 s → ~10 ms on an 11k-position course).
+- Ideas sync per idea (later `updatedAt` wins; deletions are tombstones) via `/api/ideas`.
+
 ## Your games (`#/games`, SPEC §3.5, pulled forward before phases 3 and 4)
 - Accounts and games live in IndexedDB (`accounts`, `games` stores, DB version 2). Several accounts per site are allowed.
 - Lichess: NDJSON export streamed oldest-first from `lichessSince`, so syncs resume. Optional "Log in with Lichess" (OAuth PKCE, client id `chessrep`, no scopes) raises the rate from 20 to 60 games/s; the user token stays on the device. PKCE uses the pure-JS SHA-256 in `core/sha256.ts` because `crypto.subtle` is missing on plain-HTTP LAN.

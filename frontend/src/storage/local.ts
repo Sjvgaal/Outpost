@@ -4,6 +4,7 @@ import { positionCount, rootKey } from '../core/course';
 import type { Course, Side } from '../core/types';
 import type { GameAccount, GameRecord } from '../core/games';
 import { mergeCards, type Card } from '../core/srs';
+import type { Idea } from '../core/ideas';
 import { DEFAULT_PREFS, type CourseSummary, type ExplorerCacheEntry, type Prefs, type Storage } from './storage';
 
 interface ChessrepDB extends DBSchema {
@@ -21,6 +22,8 @@ interface ChessrepDB extends DBSchema {
   syncMeta: { key: string; value: unknown };
   /** Notes on positions of your games: game id → position key → Markdown. */
   gameNotes: { key: string; value: Record<string, string> };
+  /** Idea notes, tombstones included. */
+  ideas: { key: string; value: Idea };
   games: { key: string; value: GameRecord; indexes: { accountId: string; myColor: string } };
 }
 
@@ -56,7 +59,7 @@ export class LocalStorageAdapter implements Storage {
   private db: Promise<IDBPDatabase<ChessrepDB>>;
 
   constructor(name = 'chessrep') {
-    this.db = openDB<ChessrepDB>(name, 4, {
+    this.db = openDB<ChessrepDB>(name, 5, {
       upgrade(db, oldVersion) {
         if (oldVersion < 1) {
           db.createObjectStore('courses', { keyPath: 'id' });
@@ -76,6 +79,7 @@ export class LocalStorageAdapter implements Storage {
           db.createObjectStore('syncMeta');
         }
         if (oldVersion < 4) db.createObjectStore('gameNotes');
+        if (oldVersion < 5) db.createObjectStore('ideas', { keyPath: 'id' });
       },
     });
   }
@@ -230,5 +234,47 @@ export class LocalStorageAdapter implements Storage {
     if (note.trim()) notes[key] = note.trimEnd();
     else delete notes[key];
     await db.put('gameNotes', notes, gameId);
+  }
+
+  // -------------------------------------------------------------- idea notes
+
+  /** All ideas including tombstones (for sync). */
+  async allIdeas(): Promise<Idea[]> {
+    return (await this.db).getAll('ideas');
+  }
+
+  async listIdeas(): Promise<Idea[]> {
+    return (await this.allIdeas()).filter((i) => !i.deleted).sort((a, b) => a.title.localeCompare(b.title));
+  }
+
+  /** Store an idea locally; `pending` marks it for sync. */
+  async storeIdea(idea: Idea, pending: boolean): Promise<void> {
+    const db = await this.db;
+    await db.put('ideas', idea);
+    if (pending) {
+      const ids = ((await db.get('syncMeta', 'pendingIdeas')) as string[] | undefined) ?? [];
+      if (!ids.includes(idea.id)) await db.put('syncMeta', [...ids, idea.id], 'pendingIdeas');
+    }
+  }
+
+  async pendingIdeas(): Promise<string[]> {
+    return ((await (await this.db).get('syncMeta', 'pendingIdeas')) as string[] | undefined) ?? [];
+  }
+
+  async setPendingIdeas(ids: string[]): Promise<void> {
+    await (await this.db).put('syncMeta', ids, 'pendingIdeas');
+  }
+
+  async getIdea(id: string): Promise<Idea | undefined> {
+    return (await this.db).get('ideas', id);
+  }
+
+  putIdea(idea: Idea): Promise<void> {
+    return this.storeIdea(idea, true);
+  }
+
+  async deleteIdea(id: string): Promise<void> {
+    const idea = await this.getIdea(id);
+    if (idea) await this.storeIdea({ ...idea, body: '', deleted: true, updatedAt: new Date().toISOString() }, true);
   }
 }

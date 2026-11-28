@@ -11,7 +11,7 @@
   import { courseFromPgn, exportPgn } from '../core/pgn';
   import type { Course, Side } from '../core/types';
   import { downloadText, imageToDataUrl, pickFile } from '../lib/files';
-  import { courseHref, gamesHref, router } from '../lib/router.svelte';
+  import { courseHref, gamesHref, ideasHref, router, searchHref } from '../lib/router.svelte';
   import { toasts } from '../lib/toast.svelte';
   import { ms } from '../lib/motion';
 
@@ -178,6 +178,10 @@
     <button onclick={importCourse} data-testid="import-course">Import course</button>
     <button onclick={pickPgn}>Import PGN</button>
     <a class="button" href={gamesHref()} data-testid="my-games">My games</a>
+    <a class="button" href={ideasHref()} data-testid="ideas-link">Ideas</a>
+    <a class="button icon" href={searchHref()} aria-label="Search notes" title="Search notes" data-testid="search-link">
+      🔍
+    </a>
   </div>
 </header>
 

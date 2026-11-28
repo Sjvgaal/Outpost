@@ -2,6 +2,7 @@
 import type { Course } from '../core/types';
 import type { SyncOp } from '../core/sync-ops';
 import type { Card } from '../core/srs';
+import type { Idea } from '../core/ideas';
 
 export class ApiError extends Error {
   constructor(
@@ -60,6 +61,8 @@ export const api = {
     call<ServerCourse>('PUT', `/api/courses/${encodeURIComponent(course.id)}`, { course, ts }),
   patch: (id: string, ops: SyncOp[]) => call<ServerCourse>('PATCH', `/api/courses/${encodeURIComponent(id)}`, { ops }),
   remove: (id: string) => call<void>('DELETE', `/api/courses/${encodeURIComponent(id)}`),
+  ideasList: () => call<Idea[]>('GET', '/api/ideas'),
+  ideaPut: (idea: Idea) => call<Idea>('PUT', `/api/ideas/${encodeURIComponent(idea.id)}`, { idea }),
   trainingList: () => call<{ courseId: string; revision: number }[]>('GET', '/api/training'),
   trainingGet: (courseId: string) =>
     call<{ cards: Record<string, Card>; revision: number }>('GET', `/api/training/${encodeURIComponent(courseId)}`),

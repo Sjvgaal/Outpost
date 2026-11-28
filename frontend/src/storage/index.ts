@@ -3,6 +3,7 @@ import { SyncEngine } from './sync.svelte';
 import type { Storage } from './storage';
 import type { Course } from '../core/types';
 import type { Card } from '../core/srs';
+import type { Idea } from '../core/ideas';
 
 export * from './storage';
 
@@ -32,6 +33,20 @@ class SyncingStorage implements Storage {
   countGames = (id: string) => local.countGames(id);
   getCards = (courseId: string) => local.getCards(courseId);
   getGameNotes = (gameId: string) => local.getGameNotes(gameId);
+  listIdeas = () => local.listIdeas();
+
+  async putIdea(idea: Idea): Promise<void> {
+    sync.beginChange();
+    await sync.lock(`idea:${idea.id}`, () => local.putIdea(idea));
+    sync.markIdeasDirty();
+  }
+
+  async deleteIdea(id: string): Promise<void> {
+    sync.beginChange();
+    await sync.lock(`idea:${id}`, () => local.deleteIdea(id));
+    sync.markIdeasDirty();
+  }
+
   setGameNote = (gameId: string, key: string, note: string) => local.setGameNote(gameId, key, note);
 
   async putCards(courseId: string, cards: Card[]): Promise<void> {

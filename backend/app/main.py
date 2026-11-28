@@ -37,6 +37,10 @@ class PatchBody(BaseModel):
     ops: list[dict[str, Any]]
 
 
+class IdeaBody(BaseModel):
+    idea: dict[str, Any]
+
+
 class TrainingBody(BaseModel):
     cards: list[dict[str, Any]]
 
@@ -177,6 +181,30 @@ def create_app(settings: Settings | None = None, explorer_client: httpx.AsyncCli
             if row and not row[3]:
                 # Keep a tombstone so other devices delete it too.
                 db.save(cid, {"id": cid, "deleted": True}, {}, row[2] + 1, deleted=True)
+
+    # ---------------------------------------------------------------- idea notes
+
+    @app.get("/api/ideas", dependencies=[Depends(require_auth)])
+    def list_ideas() -> list[dict[str, Any]]:
+        """All idea notes, tombstones included (so deletions reach every device)."""
+        return db.list_ideas()
+
+    @app.put("/api/ideas/{iid}", dependencies=[Depends(require_auth)])
+    def put_idea(iid: str, body: IdeaBody) -> dict[str, Any]:
+        """Store an idea unless the server has a later edit; returns what the server keeps."""
+        idea = body.idea
+        if (
+            idea.get("id") != iid
+            or not isinstance(idea.get("title"), str)
+            or not isinstance(idea.get("updatedAt"), str)
+        ):
+            raise HTTPException(status_code=400, detail="idea needs id, title and updatedAt")
+        with db.lock:
+            current = db.get_idea(iid)
+            if current is None or idea["updatedAt"] >= current.get("updatedAt", ""):
+                db.save_idea(idea)
+                return idea
+            return current
 
     # ---------------------------------------------------------------- trainer cards
 

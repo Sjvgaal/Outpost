@@ -117,6 +117,11 @@ export class SyncEngine {
     this.timer = setTimeout(() => void this.syncAll(), FLUSH_DELAY);
   }
 
+  /** Idea notes changed: send them soon. */
+  markIdeasDirty(): void {
+    this.markTrainingDirty();
+  }
+
   /** Trainer cards changed: send them soon. */
   markTrainingDirty(): void {
     this.beginChange();
@@ -206,6 +211,8 @@ export class SyncEngine {
       }
       // 4. Trainer cards: push ours, pull newer ones (later edit wins per card).
       await this.syncTraining();
+      // 5. Idea notes: the same, per idea.
+      await this.syncIdeas();
       this.status = this.dirty.size || (await this.local.pendingDeletes()).length ? 'pending' : 'synced';
       this.lastError = '';
     } catch (e) {
@@ -283,6 +290,29 @@ export class SyncEngine {
         now.revision = res.revision;
         await this.local.putTraining(now);
       });
+      this.version++;
+    }
+  }
+
+  private async syncIdeas(): Promise<void> {
+    for (const id of await this.local.pendingIdeas()) {
+      const idea = await this.local.getIdea(id);
+      if (!idea) continue;
+      const stored = await api.ideaPut(idea);
+      await this.lock(`idea:${id}`, async () => {
+        const now = await this.local.getIdea(id);
+        // A newer local edit made meanwhile stays pending.
+        if (now && now.updatedAt > idea.updatedAt) return;
+        await this.local.storeIdea(stored, false);
+        await this.local.setPendingIdeas((await this.local.pendingIdeas()).filter((x) => x !== id));
+      });
+    }
+    const pending = new Set(await this.local.pendingIdeas());
+    for (const remote of await api.ideasList()) {
+      if (pending.has(remote.id)) continue;
+      const mine = await this.local.getIdea(remote.id);
+      if (mine && mine.updatedAt >= remote.updatedAt) continue;
+      await this.local.storeIdea(remote, false);
       this.version++;
     }
   }

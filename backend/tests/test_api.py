@@ -250,3 +250,26 @@ def test_training_rejects_bad_cards(client):
 
 def test_training_needs_login(make_client):
     assert make_client().get("/api/training").status_code == 401
+
+
+# ------------------------------------------------------------------ idea notes
+
+
+def idea(iid, body, updated, **kw):
+    return {"id": iid, "title": "Minority attack", "body": body, "createdAt": "x", "updatedAt": updated, **kw}
+
+
+def test_ideas_later_edit_wins_and_tombstones_sync(client):
+    assert client.get("/api/ideas").json() == []
+    client.put("/api/ideas/i1", json={"idea": idea("i1", "b4-b5", "2026-12-01T10:00:00Z")})
+    stale = client.put("/api/ideas/i1", json={"idea": idea("i1", "old text", "2026-12-01T09:00:00Z")})
+    assert stale.json()["body"] == "b4-b5"
+    client.put("/api/ideas/i1", json={"idea": idea("i1", "", "2026-12-01T11:00:00Z", deleted=True)})
+    assert client.get("/api/ideas").json()[0]["deleted"] is True
+
+
+def test_ideas_validate(client):
+    assert (
+        client.put("/api/ideas/i1", json={"idea": {"id": "other", "title": "x", "updatedAt": "x"}}).status_code == 400
+    )
+    assert client.put("/api/ideas/i1", json={"idea": {"id": "i1"}}).status_code == 400

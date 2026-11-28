@@ -138,6 +138,11 @@
     margin: 0.25rem 0;
   }
   .md :global(ul),
+  .md :global(a.wikilink) {
+    color: #2b6cb0;
+    text-decoration: none;
+    border-bottom: 1px dashed currentColor;
+  }
   .md :global(ol) {
     margin: 0 0 0.5rem;
     padding-left: 1.25rem;

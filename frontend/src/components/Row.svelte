@@ -253,7 +253,7 @@
 
   <!-- Tapping the notes area (not the board) advances. -->
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div class="notes-col" onclick={advance}>
+  <div class="notes-col" onclick={(e) => !(e.target as Element).closest('a') && advance()}>
     <div class="row-head">
       {#if edge}
         <button class="move" onclick={(e) => (stop(e), advance())} data-testid="row-header">
