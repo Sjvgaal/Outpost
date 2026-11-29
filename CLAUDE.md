@@ -76,6 +76,10 @@ All frontend commands run in `frontend/`:
 - PGN games (`gamesFromPgn`): a pseudo-account per player name (`site: 'pgn'`, no sync); ids are a hash of players, date, result and moves, so re-imports don't duplicate. Accounts can have `since` (download limit).
 - Game viewer (`components/GameViewer.svelte`): notes per game position in the `gameNotes` store (game id → position key → Markdown); with a server they sync per game (later edit wins, `/api/game-notes`). "Copy my note into the course" appends to the course position note.
 
+## Appearance and row layouts
+- Light/dark mode (`prefs.colorMode`: system/light/dark) and colour themes (`prefs.theme`: classic/sage/ocean/clay) are CSS variables in `app.css`, switched by `data-mode` / `data-theme` on `<html>` (`lib/theme.ts`; an inline script in `index.html` applies the localStorage mirror before first paint; `App.svelte` applies prefs only once the user's prefs are loaded, so the login page and start-up keep the mirror instead of flashing to the defaults). Components use only the variables (`--accent`, `--on-accent`, `--wdl-*`, `--res-*`, `--tag-*`, …); never hardcode colours. The two dark blocks in `app.css` (forced and system) must stay identical.
+- Course rows have two layouts (`prefs.rowLayout`): `rail` (board + move navigation | notes | engine, result bars and actions) and `column` (eval bar, navigation, engine and result bars under the board | notes and actions). `Row.svelte` builds both from the same snippets; keep them in step. Tags sit behind `TagMenu` (dots or icons), not as always-visible chips.
+
 ## Core library map (`frontend/src/core`)
 - `fen-key.ts` — normalised position keys
 - `moves.ts` — UCI/SAN helpers; course files store castling as standard UCI (`e1g1`), chessops uses `e1h1` internally

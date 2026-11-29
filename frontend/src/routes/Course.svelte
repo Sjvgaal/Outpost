@@ -5,7 +5,7 @@
   import { cubicOut } from 'svelte/easing';
   import Board from '../components/Board.svelte';
   import NoteEditor from '../components/NoteEditor.svelte';
-  import TagChips from '../components/TagChips.svelte';
+  import TagMenu from '../components/TagMenu.svelte';
   import Row from '../components/Row.svelte';
   import SyncBadge from '../components/SyncBadge.svelte';
   import FocusView from '../components/FocusView.svelte';
@@ -18,6 +18,8 @@
   import { boardState, uciSquares } from '../lib/board-state';
   import { courseHref, libraryHref, router } from '../lib/router.svelte';
   import { prefs } from '../lib/prefs.svelte';
+  import AppearanceSettings from '../components/AppearanceSettings.svelte';
+  import Icon from '../components/Icon.svelte';
   import { ms } from '../lib/motion';
   import { storage, sync } from '../storage';
   import {
@@ -363,6 +365,8 @@
               onchange={(e) => prefs.set('gapCount', e.currentTarget.checked ? 5 : 0)}
             /> Show popular moves not in my repertoire
           </label>
+          <hr />
+          <AppearanceSettings />
           {#if explorer.status === 'no-token'}
             <p class="hint">
               The explorer needs a Lichess token: add <code>LICHESS_TOKEN=…</code> to <code>frontend/.env.local</code> and
@@ -439,8 +443,9 @@
             onsave={(t) => session!.mutate((c) => setPositionNote(c, view.anchorKey, t))}
             testid="anchor-note"
           />
-          <TagChips
+          <TagMenu
             tags={anchorData?.tags ?? []}
+            variant={prefs.value.rowLayout === 'rail' ? 'dots' : 'icons'}
             onchange={(tags) => session!.mutate((c) => setPositionTags(c, view.anchorKey, tags))}
           />
           {#if view.alternatives.length}
@@ -480,8 +485,10 @@
               <button
                 class="small chip"
                 onclick={() => (focus = { kind: 'analyse', startFen: '', line: [], saved: a })}
+                data-testid="anchor-analysis-chip"
               >
-                📈 {a.title || 'analysis'}
+                <Icon name="analyse" size={13} />
+                {a.title || 'analysis'}
               </button>
             {/each}
             <a class="lichess" href={lichessAnalysisUrl(view.anchorKey)} target="_blank" rel="noopener">
@@ -526,6 +533,7 @@
           explorer={view.explorer}
           {orientation}
           showArrows={prefs.value.showArrows}
+          layout={prefs.value.rowLayout}
           onadvance={advance}
           ongohere={(p) => go(p)}
           {lineTo}
@@ -548,6 +556,7 @@
           edge={null}
           {orientation}
           showArrows={prefs.value.showArrows}
+          layout={prefs.value.rowLayout}
           ongohere={(p) => go(p)}
           {lineTo}
           analyse={prefs.value.engine && !focus && activeRow === rowKey(view.anchorKey, NEW_ROW)}
@@ -633,14 +642,14 @@
   .engine-toggle.on {
     background: var(--accent);
     border-color: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
   }
   .save-state {
     font-size: 0.8rem;
     color: var(--muted);
   }
   .save-state[data-state='error'] {
-    color: #c53030;
+    color: var(--danger);
   }
   .menu {
     position: relative;
@@ -662,8 +671,10 @@
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
-    width: 18rem;
-    box-shadow: 0 8px 28px rgb(0 0 0 / 0.18);
+    width: 20rem;
+    max-height: calc(100dvh - 6rem);
+    overflow-y: auto;
+    box-shadow: var(--shadow);
   }
   .menu-body label {
     display: flex;
@@ -675,6 +686,12 @@
     max-width: 72rem;
     margin: 0.1rem auto 0;
     font-size: 0.85rem;
+  }
+  .menu-body hr {
+    width: 100%;
+    margin: 0.2rem 0;
+    border: 0;
+    border-top: 1px solid var(--border);
   }
   .menu-body .between {
     justify-content: space-between;
@@ -704,7 +721,7 @@
   .tp {
     margin-left: 0.2rem;
     font-size: 0.75em;
-    color: #6b46c1;
+    color: var(--transposition);
   }
   .crumb.current {
     color: var(--fg);
@@ -751,8 +768,8 @@
     flex-wrap: wrap;
   }
   .chip {
-    border-color: #2b6cb0;
-    color: #2b6cb0;
+    border-color: var(--tag-review);
+    color: var(--tag-review);
   }
   .lichess {
     font-size: 0.85rem;

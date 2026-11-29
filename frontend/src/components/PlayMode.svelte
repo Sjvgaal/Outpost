@@ -502,7 +502,7 @@
     color: #fff;
   }
   .mv.bad {
-    color: #c53030;
+    color: var(--danger);
     font-weight: 650;
   }
   .mistakes {

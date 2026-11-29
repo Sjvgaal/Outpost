@@ -11,7 +11,8 @@ test('wikilinks to idea notes, backlinks to positions, and search', async ({ pag
   await d5.getByTestId('position-note').getByRole('button', { name: /plans/i }).click();
   await d5.getByTestId('note-textarea').fill('Later the [[Minority attack]] decides the game.');
   await d5.getByTestId('note-textarea').press('Escape');
-  await d5.locator('[data-tag="critical"]').click();
+  await d5.getByTestId('tag-menu').click();
+  await d5.getByTestId('tag-popover').locator('[data-tag="critical"]').click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
 
   // The link opens the idea (it does not advance the row).

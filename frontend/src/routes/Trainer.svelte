@@ -484,17 +484,17 @@
     align-items: flex-start;
   }
   .wrong {
-    color: #c53030;
+    color: var(--danger);
     margin: 0;
   }
   .grade.good {
-    color: #2f855a;
+    color: var(--res-win);
   }
   .grade.hard {
     color: #b7791f;
   }
   .grade.again {
-    color: #c53030;
+    color: var(--danger);
   }
   .note {
     background: var(--card);

@@ -121,7 +121,7 @@
     margin: 0;
   }
   .error {
-    color: #c53030;
+    color: var(--danger);
     margin: 0;
   }
   .link {

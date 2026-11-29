@@ -12,6 +12,7 @@
   import Toasts from './components/Toasts.svelte';
   import { router } from './lib/router.svelte';
   import { prefs } from './lib/prefs.svelte';
+  import { applyAppearance } from './lib/theme';
 
   // Find the backend (if any) and who is logged in; that decides whose data opens.
   let ready = $state(false);
@@ -25,6 +26,20 @@
       // Returning from "Log in with Lichess"?
       void finishLichessLogin();
     });
+
+  // Light/dark mode and colour theme; re-applied when the system switches (for theme-color).
+  // Only once this user's prefs are loaded: until then (and on the login page) the copy that
+  // index.html applied before the first paint stays, instead of flashing to the defaults.
+  $effect(() => {
+    if (!ready) return;
+    const { colorMode, theme } = prefs.value;
+    applyAppearance(colorMode, theme);
+    if (colorMode !== 'system') return;
+    const mq = matchMedia('(prefers-color-scheme: dark)');
+    const onchange = () => applyAppearance(colorMode, theme);
+    mq.addEventListener('change', onchange);
+    return () => mq.removeEventListener('change', onchange);
+  });
 </script>
 
 {#if sync.status === 'login'}

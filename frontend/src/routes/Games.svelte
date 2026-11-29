@@ -620,7 +620,7 @@
     font-size: 0.85rem;
   }
   .error {
-    color: #c53030;
+    color: var(--danger);
   }
   .accounts {
     display: grid;
@@ -752,10 +752,10 @@
     max-width: 26rem;
   }
   .res.win {
-    color: #2f855a;
+    color: var(--res-win);
   }
   .res.loss {
-    color: #c53030;
+    color: var(--danger);
   }
   .who {
     font-size: 0.75rem;

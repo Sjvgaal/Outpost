@@ -83,7 +83,7 @@
   .chip.on {
     background: var(--accent);
     border-color: var(--accent);
-    color: white;
+    color: var(--on-accent);
   }
   span.chip {
     cursor: default;

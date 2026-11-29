@@ -129,7 +129,7 @@
     margin-bottom: 0.3rem;
   }
   .error {
-    color: #c53030;
+    color: var(--danger);
     margin: 0;
   }
 </style>

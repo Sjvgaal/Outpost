@@ -57,8 +57,8 @@
     padding: 0 0.3rem;
   }
   .kind.idea {
-    color: #2b6cb0;
-    border-color: #2b6cb0;
+    color: var(--tag-review);
+    border-color: var(--tag-review);
   }
   .course {
     font-weight: 600;

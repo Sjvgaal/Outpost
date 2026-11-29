@@ -101,7 +101,7 @@
     border: 1px solid var(--border);
     border-radius: 10px;
     padding: 0.3rem;
-    box-shadow: 0 8px 24px rgb(0 0 0 / 0.15);
+    box-shadow: var(--shadow);
   }
   .menu button {
     border: none;
@@ -118,7 +118,7 @@
     margin: 0;
   }
   .error {
-    color: #c53030;
+    color: var(--danger);
     margin: 0;
   }
 </style>

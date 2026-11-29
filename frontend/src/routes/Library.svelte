@@ -169,6 +169,7 @@
       action: backup ? { label: 'Undo', run: () => void save(backup) } : undefined,
     });
   }
+  import AppearanceSettings from '../components/AppearanceSettings.svelte';
 </script>
 
 <header class="lib-header">
@@ -184,6 +185,12 @@
     <a class="button icon" href={searchHref()} aria-label="Search notes" title="Search notes" data-testid="search-link">
       🔍
     </a>
+    <details class="appearance-menu">
+      <summary class="button" data-testid="appearance-menu">Appearance</summary>
+      <div class="appearance-body">
+        <AppearanceSettings />
+      </div>
+    </details>
   </div>
 </header>
 
@@ -259,6 +266,28 @@
     display: flex;
     gap: 0.5rem;
     flex-wrap: wrap;
+  }
+  .appearance-menu {
+    position: relative;
+  }
+  .appearance-menu summary {
+    list-style: none;
+  }
+  .appearance-menu summary::-webkit-details-marker {
+    display: none;
+  }
+  .appearance-body {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 0.4rem);
+    z-index: 20;
+    width: 20rem;
+    max-width: calc(100vw - 2rem);
+    padding: 0.75rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
   }
   .library {
     max-width: 72rem;

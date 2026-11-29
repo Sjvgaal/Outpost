@@ -78,7 +78,7 @@
     color: var(--muted);
   }
   .comment {
-    color: #2b6cb0;
+    color: var(--tag-review);
     font-size: 0.85rem;
     margin: 0 0.25rem;
   }
