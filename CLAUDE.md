@@ -35,17 +35,24 @@ All frontend commands run in `frontend/`:
 - `npm run lint` / `npm run format` — ESLint + Prettier check / write
 - `npm run build` — production build into `frontend/dist`
 - `npm run test:e2e` — Playwright: desktop Chromium + WebKit iPad Pro 11 (one-time: `npx playwright install chromium webkit`)
-- Backend (in `backend/`): `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt -r requirements-dev.txt`, then `DATA_DIR=./data APP_PASSWORD=dev .venv/bin/uvicorn app.main:create_app --factory --reload`; tests `.venv/bin/pytest`, lint `.venv/bin/ruff check app tests && .venv/bin/ruff format --check app tests`
+- Backend (in `backend/`): `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt -r requirements-dev.txt`, then `DATA_DIR=./data .venv/bin/uvicorn app.main:create_app --factory --reload` (create an account in the app; `python -m app.users` manages accounts); tests `.venv/bin/pytest`, lint `.venv/bin/ruff check app tests && .venv/bin/ruff format --check app tests`
 - Frontend against the backend: `BACKEND_URL=http://localhost:8000 npm run dev` (all `/api` goes to the backend; sync on)
-- `npm run test:e2e` also runs the `server-*` projects: it builds the app and starts the backend on port 8765 with a fresh `backend/.e2e-data` and password `e2e-password`
-- Deployment: `Dockerfile`, `docker-compose.yml`, `Caddyfile.example`, `docs/DEPLOY.md` (home server/NAS, Tailscale or own domain)
+- `npm run test:e2e` also runs the `server-*` projects: it builds the app and starts the backend on port 8765 with a fresh `backend/.e2e-data`; every test signs up its own users (`tests/e2e/server/server-helpers.ts`)
+- Deployment: `Dockerfile`, `docker-compose.yml` (Caddy only with `--profile caddy`), `Caddyfile.example`, `docs/DEPLOY.md` (Raspberry Pi + `tailscale serve`, or own domain)
 - `npx tsx scripts/epub-to-course.ts <unzipped-epub> <out.chessrep.json> --title T --side white --root "1.d4"` — convert a chess book the user owns (New in Chess/Calibre EPUB layout) into a course. Output goes to the git-ignored `/courses/`; books (`*.epub`) and courses made from them are never committed.
 
 ## Sync (phase 3)
 - Local-first: `storage` writes IndexedDB first; `storage/sync.svelte.ts` pushes `diffCourse(base, local)` as fine-grained ops and adopts the server's merged course. Without a backend (`/api/health` not answering as chessrep) it stays in `local` mode.
 - Last-write-wins per meta field, position, edge (fromKey+uci) and analysis, stamped with the course's edit time. `core/sync-ops.ts` and `backend/app/sync_ops.py` must stay identical in behaviour: both are tested against `testdata/sync-vectors.json`. Change one, change both, and add a vector.
 - All writes of one course go through `sync.lock(id)`; the open page saves with `saveCourse` (snapshot taken inside the lock) and `CourseSession.receive` replays unsaved edits on top of newer versions. Never write a course to IndexedDB outside this path.
-- The sync badge must turn "pending" synchronously on any edit or delete (`markDirty` / `beginChange`), or users (and tests) see "Synced" before anything was sent.
+- The sync badge must turn "pending" synchronously on any edit or delete (`markDirty` / `beginChange`), or users (and tests) see "Synced" before anything was sent. A cycle ends on "Synced" only if nothing is left unsent (`hasUnsent`: courses, deletions, ideas, trainer cards, game notes), since edits can land while it runs.
+- E2E: `page.goto('/')` from a `#/…` address is a full reload and kills writes in flight; wait until an edit shows as saved before navigating.
+
+## User accounts
+- Several users, each with only their own data: every backend table a user owns is keyed by `(user_id, id)` (`backend/app/db.py`), and every endpoint takes the user from `require_user`. Never add a user-owned table or endpoint without the user id; `tests/test_accounts.py` checks the isolation.
+- Session cookie = `uid.session_version.expiry.HMAC`; changing the password bumps `session_version` and so ends the user's other sessions. Login answers the same for an unknown name and a wrong password.
+- Schema version in `PRAGMA user_version` (2). A phase-3 single-user database is migrated in place; its rows get user id 0 and go to the first account created.
+- On a device each user has their own IndexedDB database (`chessrep-user-<id>`; plain local mode keeps `chessrep`). `SyncEngine.start()` must pick it (`local.use`) before anything reads storage, so `App.svelte` renders nothing until start is done. Login and logout reload the page, so nothing of the previous user stays in memory. The last user is remembered in `localStorage` so the app opens offline.
 
 ## Move trainer (phase 4, `#/train/<id>/<path>`)
 - One card per position where the course side must move (`core/trainer.ts` `cardPositions`), keyed by position key like notes, so transpositions share a card. Any book move is accepted; the main move is named if another was played.
@@ -58,13 +65,16 @@ All frontend commands run in `frontend/`:
 - Ideas sync per idea (later `updatedAt` wins; deletions are tombstones) via `/api/ideas`.
 
 ## Your games (`#/games`, SPEC §3.5, pulled forward before phases 3 and 4)
-- Accounts and games live in IndexedDB (`accounts`, `games` stores, DB version 2). Several accounts per site are allowed.
+- With a server, the server downloads the games (`backend/app/downloader.py`: one worker thread for all users, a full minute after 429, refresh every `GAMES_SYNC_HOURS`) and stores them per user; devices keep a copy in IndexedDB, pulled with a cursor in sync step 6 (`SyncEngine.syncGames`). `GameSync` then only starts/stops server downloads and polls their progress. Adding/removing accounts and importing PGN games need the server (they go through `storage`, which calls the API). The Lichess login token is handed to the server and not kept on the device (`lichessLogin` flag).
+- Without a server (local mode) the browser downloads, as below. Accounts and games live in IndexedDB (`accounts`, `games` stores, DB version 2). Several accounts per site are allowed.
+- The import normalisers exist twice: `core/games.ts` (`fromLichess`, `fromChesscom`) and `backend/app/games.py`. Both are tested against `testdata/game-import-vectors.json` (invented players only); change one, change both. Chess.com sometimes cannot serve one month (their error): skip it, report it, retry next sync.
+- Downloads from a server need a descriptive User-Agent: Lichess answers 404 to `python-httpx`.
 - Lichess: NDJSON export streamed oldest-first from `lichessSince`, so syncs resume. Optional "Log in with Lichess" (OAuth PKCE, client id `chessrep`, no scopes) raises the rate from 20 to 60 games/s; the user token stays on the device. PKCE uses the pure-JS SHA-256 in `core/sha256.ts` because `crypto.subtle` is missing on plain-HTTP LAN.
 - Chess.com: public monthly archives; finished months are fetched once (`chesscomDone`), the current month every sync.
 - `core/games.ts` is the pure part: import normalisers, `analyseGames` (where each game left the book and who left it; results per position and move) and `groupDepartures`. A move into any book position counts as in book (transpositions), consistent with the graph.
 - E2E tests mock lichess.org and api.chess.com; never commit real players' games as fixtures.
 - PGN games (`gamesFromPgn`): a pseudo-account per player name (`site: 'pgn'`, no sync); ids are a hash of players, date, result and moves, so re-imports don't duplicate. Accounts can have `since` (download limit).
-- Game viewer (`components/GameViewer.svelte`): notes per game position in the `gameNotes` store (game id → position key → Markdown), local only like games; "Copy my note into the course" appends to the course position note.
+- Game viewer (`components/GameViewer.svelte`): notes per game position in the `gameNotes` store (game id → position key → Markdown); with a server they sync per game (later edit wins, `/api/game-notes`). "Copy my note into the course" appends to the course position note.
 
 ## Core library map (`frontend/src/core`)
 - `fen-key.ts` — normalised position keys

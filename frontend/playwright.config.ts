@@ -32,10 +32,10 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
     },
     {
-      // Fresh database, a test password, and the production build (vite build) served by the backend.
+      // Fresh database (each test signs up its own users), the production build served by the backend.
       command:
         `npx vite build --logLevel warn && cd ../backend && rm -rf .e2e-data && ` +
-        `DATA_DIR=.e2e-data STATIC_DIR=../frontend/dist APP_PASSWORD=e2e-password ` +
+        `DATA_DIR=.e2e-data STATIC_DIR=../frontend/dist SIGNUPS_PER_MINUTE=1000 GAMES_SYNC_HOURS=0 ` +
         `.venv/bin/uvicorn app.main:create_app --factory --port ${SERVER_PORT} --log-level warning`,
       url: `http://localhost:${SERVER_PORT}/api/health`,
       reuseExistingServer: false,

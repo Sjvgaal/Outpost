@@ -1,20 +1,26 @@
-# Home server / NAS deployment. See docs/DEPLOY.md.
+# Home server / Raspberry Pi deployment. See docs/DEPLOY.md.
+#   With Tailscale:      docker compose up -d                 (then: tailscale serve, see DEPLOY.md)
+#   With your own domain: docker compose --profile caddy up -d
 services:
   chessrep:
     build: .
     restart: unless-stopped
     environment:
-      AUTH_MODE: ${AUTH_MODE:-password}
-      # Secrets come from files, so the `$` signs in the password hash need no escaping.
-      APP_PASSWORD_HASH_FILE: /run/secrets/app_password_hash
+      # "open": anyone who can reach the app may create an account; "closed": no new accounts
+      # (the first one is always allowed; add more with `python -m app.users add NAME`).
+      SIGNUP: ${SIGNUP:-open}
+      # Download new Lichess/Chess.com games for every account this often (0 = only on "Sync").
+      GAMES_SYNC_HOURS: ${GAMES_SYNC_HOURS:-6}
+      # Read from a file, so the token never appears in `docker inspect` or the shell history.
       LICHESS_TOKEN_FILE: /run/secrets/lichess_token
-    secrets: [app_password_hash, lichess_token]
+    secrets: [lichess_token]
     volumes:
       - ./data:/data
-    # Without Caddy (e.g. behind `tailscale serve`), publish the port instead:
-    # ports: ["8000:8000"]
+    # Only reachable on the server itself: `tailscale serve` (or Caddy) is the way in.
+    ports: ["127.0.0.1:8000:8000"]
 
   caddy:
+    profiles: [caddy]
     image: caddy:2
     restart: unless-stopped
     ports: ["80:80", "443:443"]
@@ -25,8 +31,6 @@ services:
     depends_on: [chessrep]
 
 secrets:
-  app_password_hash:
-    file: ./secrets/app_password_hash
   lichess_token:
     file: ./secrets/lichess_token
 

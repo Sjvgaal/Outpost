@@ -1,0 +1,1030 @@
+{
+  "comment": "Game import normalisers: core/games.ts (fromLichess, fromChesscom) and backend/app/games.py must agree. All players are invented. Regenerate expected values only on purpose.",
+  "lichess": [
+    {
+      "name": "white win",
+      "account": {
+        "id": "acc-lichess",
+        "site": "lichess",
+        "username": "alice_test",
+        "addedAt": "2026-01-01T00:00:00.000Z",
+        "gameCount": 0
+      },
+      "raw": {
+        "id": "AbCdEfGh",
+        "rated": true,
+        "variant": "standard",
+        "speed": "blitz",
+        "createdAt": 1767225600000,
+        "status": "mate",
+        "players": {
+          "white": {
+            "user": {
+              "name": "Alice_Test",
+              "id": "alice_test"
+            },
+            "rating": 1850
+          },
+          "black": {
+            "user": {
+              "name": "BobTest",
+              "id": "bobtest"
+            },
+            "rating": 1790
+          }
+        },
+        "winner": "white",
+        "moves": "e4 e5 Qh5 Nc6 Bc4 Nf6 Qxf7#"
+      },
+      "expected": {
+        "id": "lichess:AbCdEfGh",
+        "site": "lichess",
+        "accountId": "acc-lichess",
+        "url": "https://lichess.org/AbCdEfGh",
+        "playedAt": "2026-01-01T00:00:00.000Z",
+        "speed": "blitz",
+        "rated": true,
+        "white": {
+          "name": "Alice_Test",
+          "rating": 1850
+        },
+        "black": {
+          "name": "BobTest",
+          "rating": 1790
+        },
+        "myColor": "white",
+        "result": "1-0",
+        "moves": "e4 e5 Qh5 Nc6 Bc4 Nf6 Qxf7#"
+      }
+    },
+    {
+      "name": "me black by id, draw, rapid",
+      "account": {
+        "id": "acc-lichess",
+        "site": "lichess",
+        "username": "BOBTEST",
+        "addedAt": "2026-01-01T00:00:00.000Z",
+        "gameCount": 0
+      },
+      "raw": {
+        "id": "AbCdEfGh",
+        "rated": true,
+        "variant": "standard",
+        "speed": "rapid",
+        "createdAt": 1767225600000,
+        "status": "draw",
+        "players": {
+          "white": {
+            "user": {
+              "name": "Alice_Test",
+              "id": "alice_test"
+            },
+            "rating": 1850
+          },
+          "black": {
+            "user": {
+              "name": "BobTest",
+              "id": "bobtest"
+            },
+            "rating": 1790
+          }
+        },
+        "moves": "e4 e5 Qh5 Nc6 Bc4 Nf6 Qxf7#"
+      },
+      "expected": {
+        "id": "lichess:AbCdEfGh",
+        "site": "lichess",
+        "accountId": "acc-lichess",
+        "url": "https://lichess.org/AbCdEfGh/black",
+        "playedAt": "2026-01-01T00:00:00.000Z",
+        "speed": "rapid",
+        "rated": true,
+        "white": {
+          "name": "Alice_Test",
+          "rating": 1850
+        },
+        "black": {
+          "name": "BobTest",
+          "rating": 1790
+        },
+        "myColor": "black",
+        "result": "1/2-1/2",
+        "moves": "e4 e5 Qh5 Nc6 Bc4 Nf6 Qxf7#"
+      }
+    },
+    {
+      "name": "black wins, unknown speed",
+      "account": {
+        "id": "acc-lichess",
+        "site": "lichess",
+        "username": "alice_test",
+        "addedAt": "2026-01-01T00:00:00.000Z",
+        "gameCount": 0
+      },
+      "raw": {
+        "id": "AbCdEfGh",
+        "rated": true,
+        "variant": "standard",
+        "speed": "superfast",
+        "createdAt": 1767225600000,
+        "status": "resign",
+        "players": {
+          "white": {
+            "user": {
+              "name": "Alice_Test",
+              "id": "alice_test"
+            },
+            "rating": 1850
+          },
+          "black": {
+            "user": {
+              "name": "BobTest",
+              "id": "bobtest"
+            },
+            "rating": 1790
+          }
+        },
+        "winner": "black",
+        "moves": "e4 e5 Qh5 Nc6 Bc4 Nf6 Qxf7#"
+      },
+      "expected": {
+        "id": "lichess:AbCdEfGh",
+        "site": "lichess",
+        "accountId": "acc-lichess",
+        "url": "https://lichess.org/AbCdEfGh",
+        "playedAt": "2026-01-01T00:00:00.000Z",
+        "speed": "blitz",
+        "rated": true,
+        "white": {
+          "name": "Alice_Test",
+          "rating": 1850
+        },
+        "black": {
+          "name": "BobTest",
+          "rating": 1790
+        },
+        "myColor": "white",
+        "result": "0-1",
+        "moves": "e4 e5 Qh5 Nc6 Bc4 Nf6 Qxf7#"
+      }
+    },
+    {
+      "name": "vs computer, no ratings, casual",
+      "account": {
+        "id": "acc-lichess",
+        "site": "lichess",
+        "username": "alice_test",
+        "addedAt": "2026-01-01T00:00:00.000Z",
+        "gameCount": 0
+      },
+      "raw": {
+        "id": "AbCdEfGh",
+        "rated": false,
+        "variant": "standard",
+        "speed": "blitz",
+        "createdAt": 1767225600000,
+        "status": "mate",
+        "players": {
+          "white": {
+            "user": {
+              "name": "Alice_Test",
+              "id": "alice_test"
+            }
+          },
+          "black": {
+            "aiLevel": 6
+          }
+        },
+        "winner": "white",
+        "moves": "e4 e5 Qh5 Nc6 Bc4 Nf6 Qxf7#"
+      },
+      "expected": {
+        "id": "lichess:AbCdEfGh",
+        "site": "lichess",
+        "accountId": "acc-lichess",
+        "url": "https://lichess.org/AbCdEfGh",
+        "playedAt": "2026-01-01T00:00:00.000Z",
+        "speed": "blitz",
+        "rated": false,
+        "white": {
+          "name": "Alice_Test"
+        },
+        "black": {
+          "name": "Stockfish level 6"
+        },
+        "myColor": "white",
+        "result": "1-0",
+        "moves": "e4 e5 Qh5 Nc6 Bc4 Nf6 Qxf7#"
+      }
+    },
+    {
+      "name": "anonymous opponent",
+      "account": {
+        "id": "acc-lichess",
+        "site": "lichess",
+        "username": "alice_test",
+        "addedAt": "2026-01-01T00:00:00.000Z",
+        "gameCount": 0
+      },
+      "raw": {
+        "id": "AbCdEfGh",
+        "rated": true,
+        "variant": "standard",
+        "speed": "blitz",
+        "createdAt": 1767225600000,
+        "status": "mate",
+        "players": {
+          "white": {
+            "user": {
+              "name": "Alice_Test",
+              "id": "alice_test"
+            },
+            "rating": 1500
+          },
+          "black": {}
+        },
+        "winner": "white",
+        "moves": "e4 e5 Qh5 Nc6 Bc4 Nf6 Qxf7#"
+      },
+      "expected": {
+        "id": "lichess:AbCdEfGh",
+        "site": "lichess",
+        "accountId": "acc-lichess",
+        "url": "https://lichess.org/AbCdEfGh",
+        "playedAt": "2026-01-01T00:00:00.000Z",
+        "speed": "blitz",
+        "rated": true,
+        "white": {
+          "name": "Alice_Test",
+          "rating": 1500
+        },
+        "black": {
+          "name": "Anonymous"
+        },
+        "myColor": "white",
+        "result": "1-0",
+        "moves": "e4 e5 Qh5 Nc6 Bc4 Nf6 Qxf7#"
+      }
+    },
+    {
+      "name": "moves with trailing space",
+      "account": {
+        "id": "acc-lichess",
+        "site": "lichess",
+        "username": "alice_test",
+        "addedAt": "2026-01-01T00:00:00.000Z",
+        "gameCount": 0
+      },
+      "raw": {
+        "id": "AbCdEfGh",
+        "rated": true,
+        "variant": "standard",
+        "speed": "blitz",
+        "createdAt": 1767225600000,
+        "status": "mate",
+        "players": {
+          "white": {
+            "user": {
+              "name": "Alice_Test",
+              "id": "alice_test"
+            },
+            "rating": 1850
+          },
+          "black": {
+            "user": {
+              "name": "BobTest",
+              "id": "bobtest"
+            },
+            "rating": 1790
+          }
+        },
+        "winner": "white",
+        "moves": "d4 d5 c4 "
+      },
+      "expected": {
+        "id": "lichess:AbCdEfGh",
+        "site": "lichess",
+        "accountId": "acc-lichess",
+        "url": "https://lichess.org/AbCdEfGh",
+        "playedAt": "2026-01-01T00:00:00.000Z",
+        "speed": "blitz",
+        "rated": true,
+        "white": {
+          "name": "Alice_Test",
+          "rating": 1850
+        },
+        "black": {
+          "name": "BobTest",
+          "rating": 1790
+        },
+        "myColor": "white",
+        "result": "1-0",
+        "moves": "d4 d5 c4"
+      }
+    },
+    {
+      "name": "variant skipped",
+      "account": {
+        "id": "acc-lichess",
+        "site": "lichess",
+        "username": "alice_test",
+        "addedAt": "2026-01-01T00:00:00.000Z",
+        "gameCount": 0
+      },
+      "raw": {
+        "id": "AbCdEfGh",
+        "rated": true,
+        "variant": "chess960",
+        "speed": "blitz",
+        "createdAt": 1767225600000,
+        "status": "mate",
+        "players": {
+          "white": {
+            "user": {
+              "name": "Alice_Test",
+              "id": "alice_test"
+            },
+            "rating": 1850
+          },
+          "black": {
+            "user": {
+              "name": "BobTest",
+              "id": "bobtest"
+            },
+            "rating": 1790
+          }
+        },
+        "winner": "white",
+        "moves": "e4 e5 Qh5 Nc6 Bc4 Nf6 Qxf7#"
+      },
+      "expected": null
+    },
+    {
+      "name": "custom start skipped",
+      "account": {
+        "id": "acc-lichess",
+        "site": "lichess",
+        "username": "alice_test",
+        "addedAt": "2026-01-01T00:00:00.000Z",
+        "gameCount": 0
+      },
+      "raw": {
+        "id": "AbCdEfGh",
+        "rated": true,
+        "variant": "standard",
+        "speed": "blitz",
+        "createdAt": 1767225600000,
+        "status": "mate",
+        "players": {
+          "white": {
+            "user": {
+              "name": "Alice_Test",
+              "id": "alice_test"
+            },
+            "rating": 1850
+          },
+          "black": {
+            "user": {
+              "name": "BobTest",
+              "id": "bobtest"
+            },
+            "rating": 1790
+          }
+        },
+        "winner": "white",
+        "moves": "e4 e5 Qh5 Nc6 Bc4 Nf6 Qxf7#",
+        "initialFen": "8/8/8/8/8/8/8/K6k w - - 0 1"
+      },
+      "expected": null
+    },
+    {
+      "name": "aborted skipped",
+      "account": {
+        "id": "acc-lichess",
+        "site": "lichess",
+        "username": "alice_test",
+        "addedAt": "2026-01-01T00:00:00.000Z",
+        "gameCount": 0
+      },
+      "raw": {
+        "id": "AbCdEfGh",
+        "rated": true,
+        "variant": "standard",
+        "speed": "blitz",
+        "createdAt": 1767225600000,
+        "status": "aborted",
+        "players": {
+          "white": {
+            "user": {
+              "name": "Alice_Test",
+              "id": "alice_test"
+            },
+            "rating": 1850
+          },
+          "black": {
+            "user": {
+              "name": "BobTest",
+              "id": "bobtest"
+            },
+            "rating": 1790
+          }
+        },
+        "winner": "white",
+        "moves": "e4 e5 Qh5 Nc6 Bc4 Nf6 Qxf7#"
+      },
+      "expected": null
+    },
+    {
+      "name": "no moves skipped",
+      "account": {
+        "id": "acc-lichess",
+        "site": "lichess",
+        "username": "alice_test",
+        "addedAt": "2026-01-01T00:00:00.000Z",
+        "gameCount": 0
+      },
+      "raw": {
+        "id": "AbCdEfGh",
+        "rated": true,
+        "variant": "standard",
+        "speed": "blitz",
+        "createdAt": 1767225600000,
+        "status": "mate",
+        "players": {
+          "white": {
+            "user": {
+              "name": "Alice_Test",
+              "id": "alice_test"
+            },
+            "rating": 1850
+          },
+          "black": {
+            "user": {
+              "name": "BobTest",
+              "id": "bobtest"
+            },
+            "rating": 1790
+          }
+        },
+        "winner": "white",
+        "moves": ""
+      },
+      "expected": null
+    }
+  ],
+  "chesscom": [
+    {
+      "name": "white win with clocks",
+      "account": {
+        "id": "acc-chesscom",
+        "site": "chesscom",
+        "username": "alice_test",
+        "addedAt": "2026-01-01T00:00:00.000Z",
+        "gameCount": 0
+      },
+      "raw": {
+        "url": "https://www.chess.com/game/live/123456",
+        "uuid": "11111111-2222-3333-4444-555555555555",
+        "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[White \"Alice_Test\"]\n[Black \"BobTest\"]\n[Result \"1-0\"]\n\n1. e4 {[%clk 0:02:59.9]} 1... e5 {[%clk 0:02:58]} 2. Nf3 Nc6 3. Bb5 a6 1-0\n",
+        "end_time": 1767225600,
+        "rated": true,
+        "time_class": "blitz",
+        "rules": "chess",
+        "white": {
+          "username": "Alice_Test",
+          "rating": 1500,
+          "result": "win"
+        },
+        "black": {
+          "username": "BobTest",
+          "rating": 1480,
+          "result": "resigned"
+        }
+      },
+      "expected": {
+        "id": "chesscom:11111111-2222-3333-4444-555555555555",
+        "site": "chesscom",
+        "accountId": "acc-chesscom",
+        "url": "https://www.chess.com/game/live/123456",
+        "playedAt": "2026-01-01T00:00:00.000Z",
+        "speed": "blitz",
+        "rated": true,
+        "white": {
+          "name": "Alice_Test",
+          "rating": 1500
+        },
+        "black": {
+          "name": "BobTest",
+          "rating": 1480
+        },
+        "myColor": "white",
+        "result": "1-0",
+        "moves": "e4 e5 Nf3 Nc6 Bb5 a6"
+      }
+    },
+    {
+      "name": "me black, loss on time, daily",
+      "account": {
+        "id": "acc-chesscom",
+        "site": "chesscom",
+        "username": "bobtest",
+        "addedAt": "2026-01-01T00:00:00.000Z",
+        "gameCount": 0
+      },
+      "raw": {
+        "url": "https://www.chess.com/game/live/123456",
+        "uuid": "11111111-2222-3333-4444-555555555555",
+        "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[White \"Alice_Test\"]\n[Black \"BobTest\"]\n[Result \"0-1\"]\n\n1. d4 d5 2. c4 e6 0-1\n",
+        "end_time": 1767225600,
+        "rated": true,
+        "time_class": "daily",
+        "rules": "chess",
+        "white": {
+          "username": "Alice_Test",
+          "result": "timeout"
+        },
+        "black": {
+          "username": "BobTest",
+          "rating": 1200,
+          "result": "win"
+        }
+      },
+      "expected": {
+        "id": "chesscom:11111111-2222-3333-4444-555555555555",
+        "site": "chesscom",
+        "accountId": "acc-chesscom",
+        "url": "https://www.chess.com/game/live/123456",
+        "playedAt": "2026-01-01T00:00:00.000Z",
+        "speed": "correspondence",
+        "rated": true,
+        "white": {
+          "name": "Alice_Test"
+        },
+        "black": {
+          "name": "BobTest",
+          "rating": 1200
+        },
+        "myColor": "black",
+        "result": "0-1",
+        "moves": "d4 d5 c4 e6"
+      }
+    },
+    {
+      "name": "draw by repetition, unrated, rapid",
+      "account": {
+        "id": "acc-chesscom",
+        "site": "chesscom",
+        "username": "alice_test",
+        "addedAt": "2026-01-01T00:00:00.000Z",
+        "gameCount": 0
+      },
+      "raw": {
+        "url": "https://www.chess.com/game/live/123456",
+        "uuid": "11111111-2222-3333-4444-555555555555",
+        "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[White \"Alice_Test\"]\n[Black \"BobTest\"]\n[Result \"1/2-1/2\"]\n\n1. e4 e5 2. Nf3 Nf6 3. Ng1 Ng8 1/2-1/2\n",
+        "end_time": 1767225600,
+        "rated": false,
+        "time_class": "rapid",
+        "rules": "chess",
+        "white": {
+          "username": "Alice_Test",
+          "result": "repetition"
+        },
+        "black": {
+          "username": "BobTest",
+          "result": "repetition"
+        }
+      },
+      "expected": {
+        "id": "chesscom:11111111-2222-3333-4444-555555555555",
+        "site": "chesscom",
+        "accountId": "acc-chesscom",
+        "url": "https://www.chess.com/game/live/123456",
+        "playedAt": "2026-01-01T00:00:00.000Z",
+        "speed": "rapid",
+        "rated": false,
+        "white": {
+          "name": "Alice_Test"
+        },
+        "black": {
+          "name": "BobTest"
+        },
+        "myColor": "white",
+        "result": "1/2-1/2",
+        "moves": "e4 e5 Nf3 Nf6 Ng1 Ng8"
+      }
+    },
+    {
+      "name": "annotations, checks, variations, NAGs, comments",
+      "account": {
+        "id": "acc-chesscom",
+        "site": "chesscom",
+        "username": "alice_test",
+        "addedAt": "2026-01-01T00:00:00.000Z",
+        "gameCount": 0
+      },
+      "raw": {
+        "url": "https://www.chess.com/game/live/123456",
+        "uuid": "11111111-2222-3333-4444-555555555555",
+        "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[White \"Alice_Test\"]\n[Black \"BobTest\"]\n[Result \"1-0\"]\n\n1. e4! e5?! 2. Qh5 $1 (2. Nf3 Nc6 (2... d6) 3. Bb5) Nc6 {a comment; with (brackets)} 3. Bc4 ; rest of line\nNf6?? 4. Qxf7# 1-0\n",
+        "end_time": 1767225600,
+        "rated": true,
+        "time_class": "blitz",
+        "rules": "chess",
+        "white": {
+          "username": "Alice_Test",
+          "rating": 1500,
+          "result": "win"
+        },
+        "black": {
+          "username": "BobTest",
+          "rating": 1480,
+          "result": "resigned"
+        }
+      },
+      "expected": {
+        "id": "chesscom:11111111-2222-3333-4444-555555555555",
+        "site": "chesscom",
+        "accountId": "acc-chesscom",
+        "url": "https://www.chess.com/game/live/123456",
+        "playedAt": "2026-01-01T00:00:00.000Z",
+        "speed": "blitz",
+        "rated": true,
+        "white": {
+          "name": "Alice_Test",
+          "rating": 1500
+        },
+        "black": {
+          "name": "BobTest",
+          "rating": 1480
+        },
+        "myColor": "white",
+        "result": "1-0",
+        "moves": "e4 e5 Qh5 Nc6 Bc4 Nf6 Qxf7#"
+      }
+    },
+    {
+      "name": "castling and promotion",
+      "account": {
+        "id": "acc-chesscom",
+        "site": "chesscom",
+        "username": "alice_test",
+        "addedAt": "2026-01-01T00:00:00.000Z",
+        "gameCount": 0
+      },
+      "raw": {
+        "url": "https://www.chess.com/game/live/123456",
+        "uuid": "11111111-2222-3333-4444-555555555555",
+        "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[White \"Alice_Test\"]\n[Black \"BobTest\"]\n[Result \"1-0\"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O Nf6 5. d3 O-O 6. a4 a5 1-0\n",
+        "end_time": 1767225600,
+        "rated": true,
+        "time_class": "blitz",
+        "rules": "chess",
+        "white": {
+          "username": "Alice_Test",
+          "rating": 1500,
+          "result": "win"
+        },
+        "black": {
+          "username": "BobTest",
+          "rating": 1480,
+          "result": "resigned"
+        }
+      },
+      "expected": {
+        "id": "chesscom:11111111-2222-3333-4444-555555555555",
+        "site": "chesscom",
+        "accountId": "acc-chesscom",
+        "url": "https://www.chess.com/game/live/123456",
+        "playedAt": "2026-01-01T00:00:00.000Z",
+        "speed": "blitz",
+        "rated": true,
+        "white": {
+          "name": "Alice_Test",
+          "rating": 1500
+        },
+        "black": {
+          "name": "BobTest",
+          "rating": 1480
+        },
+        "myColor": "white",
+        "result": "1-0",
+        "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d3 O-O a4 a5"
+      }
+    },
+    {
+      "name": "checks, promotion, numbers without spaces",
+      "account": {
+        "id": "acc-chesscom",
+        "site": "chesscom",
+        "username": "alice_test",
+        "addedAt": "2026-01-01T00:00:00.000Z",
+        "gameCount": 0
+      },
+      "raw": {
+        "url": "https://www.chess.com/game/live/123456",
+        "uuid": "11111111-2222-3333-4444-555555555555",
+        "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[White \"Alice_Test\"]\n[Black \"BobTest\"]\n[Result \"1-0\"]\n\n1. e4 d5 2. Bb5+ c6 3. exd5 cxb5 4. d6 Qa5 5. d7+ Kd8 6. dxc8=Q+! Kxc8 7.Qe2 7...Nf6 1-0\n",
+        "end_time": 1767225600,
+        "rated": true,
+        "time_class": "blitz",
+        "rules": "chess",
+        "white": {
+          "username": "Alice_Test",
+          "rating": 1500,
+          "result": "win"
+        },
+        "black": {
+          "username": "BobTest",
+          "rating": 1480,
+          "result": "resigned"
+        }
+      },
+      "expected": {
+        "id": "chesscom:11111111-2222-3333-4444-555555555555",
+        "site": "chesscom",
+        "accountId": "acc-chesscom",
+        "url": "https://www.chess.com/game/live/123456",
+        "playedAt": "2026-01-01T00:00:00.000Z",
+        "speed": "blitz",
+        "rated": true,
+        "white": {
+          "name": "Alice_Test",
+          "rating": 1500
+        },
+        "black": {
+          "name": "BobTest",
+          "rating": 1480
+        },
+        "myColor": "white",
+        "result": "1-0",
+        "moves": "e4 d5 Bb5+ c6 exd5 cxb5 d6 Qa5 d7+ Kd8 dxc8=Q+ Kxc8 Qe2 Nf6"
+      }
+    },
+    {
+      "name": "bullet, no uuid",
+      "account": {
+        "id": "acc-chesscom",
+        "site": "chesscom",
+        "username": "alice_test",
+        "addedAt": "2026-01-01T00:00:00.000Z",
+        "gameCount": 0
+      },
+      "raw": {
+        "url": "https://www.chess.com/game/live/123456",
+        "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[White \"Alice_Test\"]\n[Black \"BobTest\"]\n[Result \"1-0\"]\n\n1. e4 {[%clk 0:02:59.9]} 1... e5 {[%clk 0:02:58]} 2. Nf3 Nc6 3. Bb5 a6 1-0\n",
+        "end_time": 1767225600,
+        "rated": true,
+        "time_class": "bullet",
+        "rules": "chess",
+        "white": {
+          "username": "Alice_Test",
+          "rating": 1500,
+          "result": "win"
+        },
+        "black": {
+          "username": "BobTest",
+          "rating": 1480,
+          "result": "resigned"
+        }
+      },
+      "expected": {
+        "id": "chesscom:https://www.chess.com/game/live/123456",
+        "site": "chesscom",
+        "accountId": "acc-chesscom",
+        "url": "https://www.chess.com/game/live/123456",
+        "playedAt": "2026-01-01T00:00:00.000Z",
+        "speed": "bullet",
+        "rated": true,
+        "white": {
+          "name": "Alice_Test",
+          "rating": 1500
+        },
+        "black": {
+          "name": "BobTest",
+          "rating": 1480
+        },
+        "myColor": "white",
+        "result": "1-0",
+        "moves": "e4 e5 Nf3 Nc6 Bb5 a6"
+      }
+    },
+    {
+      "name": "unknown time class",
+      "account": {
+        "id": "acc-chesscom",
+        "site": "chesscom",
+        "username": "alice_test",
+        "addedAt": "2026-01-01T00:00:00.000Z",
+        "gameCount": 0
+      },
+      "raw": {
+        "url": "https://www.chess.com/game/live/123456",
+        "uuid": "11111111-2222-3333-4444-555555555555",
+        "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[White \"Alice_Test\"]\n[Black \"BobTest\"]\n[Result \"1-0\"]\n\n1. e4 {[%clk 0:02:59.9]} 1... e5 {[%clk 0:02:58]} 2. Nf3 Nc6 3. Bb5 a6 1-0\n",
+        "end_time": 1767225600,
+        "rated": true,
+        "time_class": "hyper",
+        "rules": "chess",
+        "white": {
+          "username": "Alice_Test",
+          "rating": 1500,
+          "result": "win"
+        },
+        "black": {
+          "username": "BobTest",
+          "rating": 1480,
+          "result": "resigned"
+        }
+      },
+      "expected": {
+        "id": "chesscom:11111111-2222-3333-4444-555555555555",
+        "site": "chesscom",
+        "accountId": "acc-chesscom",
+        "url": "https://www.chess.com/game/live/123456",
+        "playedAt": "2026-01-01T00:00:00.000Z",
+        "speed": "blitz",
+        "rated": true,
+        "white": {
+          "name": "Alice_Test",
+          "rating": 1500
+        },
+        "black": {
+          "name": "BobTest",
+          "rating": 1480
+        },
+        "myColor": "white",
+        "result": "1-0",
+        "moves": "e4 e5 Nf3 Nc6 Bb5 a6"
+      }
+    },
+    {
+      "name": "chess960 skipped",
+      "account": {
+        "id": "acc-chesscom",
+        "site": "chesscom",
+        "username": "alice_test",
+        "addedAt": "2026-01-01T00:00:00.000Z",
+        "gameCount": 0
+      },
+      "raw": {
+        "url": "https://www.chess.com/game/live/123456",
+        "uuid": "11111111-2222-3333-4444-555555555555",
+        "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[White \"Alice_Test\"]\n[Black \"BobTest\"]\n[Result \"1-0\"]\n\n1. e4 {[%clk 0:02:59.9]} 1... e5 {[%clk 0:02:58]} 2. Nf3 Nc6 3. Bb5 a6 1-0\n",
+        "end_time": 1767225600,
+        "rated": true,
+        "time_class": "blitz",
+        "rules": "chess960",
+        "white": {
+          "username": "Alice_Test",
+          "rating": 1500,
+          "result": "win"
+        },
+        "black": {
+          "username": "BobTest",
+          "rating": 1480,
+          "result": "resigned"
+        }
+      },
+      "expected": null
+    },
+    {
+      "name": "custom setup skipped",
+      "account": {
+        "id": "acc-chesscom",
+        "site": "chesscom",
+        "username": "alice_test",
+        "addedAt": "2026-01-01T00:00:00.000Z",
+        "gameCount": 0
+      },
+      "raw": {
+        "url": "https://www.chess.com/game/live/123456",
+        "uuid": "11111111-2222-3333-4444-555555555555",
+        "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[White \"Alice_Test\"]\n[Black \"BobTest\"]\n[Result \"1-0\"]\n\n1. e4 {[%clk 0:02:59.9]} 1... e5 {[%clk 0:02:58]} 2. Nf3 Nc6 3. Bb5 a6 1-0\n",
+        "end_time": 1767225600,
+        "rated": true,
+        "time_class": "blitz",
+        "rules": "chess",
+        "white": {
+          "username": "Alice_Test",
+          "rating": 1500,
+          "result": "win"
+        },
+        "black": {
+          "username": "BobTest",
+          "rating": 1480,
+          "result": "resigned"
+        },
+        "initial_setup": "8/8/8/8/8/8/8/K6k w - - 0 1"
+      },
+      "expected": null
+    },
+    {
+      "name": "standard setup kept",
+      "account": {
+        "id": "acc-chesscom",
+        "site": "chesscom",
+        "username": "alice_test",
+        "addedAt": "2026-01-01T00:00:00.000Z",
+        "gameCount": 0
+      },
+      "raw": {
+        "url": "https://www.chess.com/game/live/123456",
+        "uuid": "11111111-2222-3333-4444-555555555555",
+        "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[White \"Alice_Test\"]\n[Black \"BobTest\"]\n[Result \"1-0\"]\n\n1. e4 {[%clk 0:02:59.9]} 1... e5 {[%clk 0:02:58]} 2. Nf3 Nc6 3. Bb5 a6 1-0\n",
+        "end_time": 1767225600,
+        "rated": true,
+        "time_class": "blitz",
+        "rules": "chess",
+        "white": {
+          "username": "Alice_Test",
+          "rating": 1500,
+          "result": "win"
+        },
+        "black": {
+          "username": "BobTest",
+          "rating": 1480,
+          "result": "resigned"
+        },
+        "initial_setup": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+      },
+      "expected": {
+        "id": "chesscom:11111111-2222-3333-4444-555555555555",
+        "site": "chesscom",
+        "accountId": "acc-chesscom",
+        "url": "https://www.chess.com/game/live/123456",
+        "playedAt": "2026-01-01T00:00:00.000Z",
+        "speed": "blitz",
+        "rated": true,
+        "white": {
+          "name": "Alice_Test",
+          "rating": 1500
+        },
+        "black": {
+          "name": "BobTest",
+          "rating": 1480
+        },
+        "myColor": "white",
+        "result": "1-0",
+        "moves": "e4 e5 Nf3 Nc6 Bb5 a6"
+      }
+    },
+    {
+      "name": "abandoned unfinished skipped",
+      "account": {
+        "id": "acc-chesscom",
+        "site": "chesscom",
+        "username": "alice_test",
+        "addedAt": "2026-01-01T00:00:00.000Z",
+        "gameCount": 0
+      },
+      "raw": {
+        "url": "https://www.chess.com/game/live/123456",
+        "uuid": "11111111-2222-3333-4444-555555555555",
+        "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[White \"Alice_Test\"]\n[Black \"BobTest\"]\n[Result \"1-0\"]\n\n1. e4 {[%clk 0:02:59.9]} 1... e5 {[%clk 0:02:58]} 2. Nf3 Nc6 3. Bb5 a6 1-0\n",
+        "end_time": 1767225600,
+        "rated": true,
+        "time_class": "blitz",
+        "rules": "chess",
+        "white": {
+          "username": "Alice_Test",
+          "result": "abandoned"
+        },
+        "black": {
+          "username": "BobTest",
+          "result": "abandoned"
+        }
+      },
+      "expected": null
+    },
+    {
+      "name": "no pgn skipped",
+      "account": {
+        "id": "acc-chesscom",
+        "site": "chesscom",
+        "username": "alice_test",
+        "addedAt": "2026-01-01T00:00:00.000Z",
+        "gameCount": 0
+      },
+      "raw": {
+        "url": "https://www.chess.com/game/live/123456",
+        "uuid": "11111111-2222-3333-4444-555555555555",
+        "end_time": 1767225600,
+        "rated": true,
+        "time_class": "blitz",
+        "rules": "chess",
+        "white": {
+          "username": "Alice_Test",
+          "rating": 1500,
+          "result": "win"
+        },
+        "black": {
+          "username": "BobTest",
+          "rating": 1480,
+          "result": "resigned"
+        }
+      },
+      "expected": null
+    }
+  ]
+}

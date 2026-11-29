@@ -4,7 +4,7 @@
   import GameViewer from '../components/GameViewer.svelte';
   import Dialog from '../components/Dialog.svelte';
   import { pickFile } from '../lib/files';
-  import { storage, type CourseSummary } from '../storage';
+  import { storage, sync, type CourseSummary } from '../storage';
   import { newId, pathTo, reachableKeys, rootLine } from '../core/course';
   import {
     analyseGames,
@@ -46,6 +46,14 @@
     accounts = await storage.listAccounts();
   }
   void loadAccounts();
+  // With a server: its download progress and any games it fetched meanwhile.
+  void gameSync.refresh();
+
+  const loggedIn = (a: GameAccount) => !!a.token || !!a.lichessLogin;
+  const failed = (e: unknown) =>
+    toasts.error(
+      e instanceof TypeError ? 'Your server cannot be reached; try again when you are online.' : (e as Error).message,
+    );
 
   // Refresh the cards when a sync finishes.
   $effect(() => {
@@ -72,18 +80,30 @@
     };
     if (since) acc.since = new Date(`${since}T00:00:00`).getTime();
     since = '';
-    await storage.putAccount(acc);
+    try {
+      await storage.putAccount(acc);
+    } catch (e) {
+      failed(e);
+      return;
+    }
     await loadAccounts();
-    void gameSync.sync(acc);
+    void gameSync.sync(acc).catch(failed);
   }
 
   async function removeAccount(a: GameAccount) {
     if (
-      !confirm(`Remove ${a.username} (${siteName(a.site)}) and its ${a.gameCount} downloaded games from this device?`)
+      !confirm(
+        `Remove ${a.username} (${siteName(a.site)}) and its ${a.gameCount} games ${sync.serverMode ? 'from your account' : 'from this device'}?`,
+      )
     )
       return;
     gameSync.cancel(a.id);
-    await storage.deleteAccount(a.id);
+    try {
+      await storage.deleteAccount(a.id);
+    } catch (e) {
+      failed(e);
+      return;
+    }
     myGames.invalidate();
     await loadAccounts();
   }
@@ -238,12 +258,18 @@
     let acc = accounts.find((a) => a.site === 'pgn' && a.username.toLowerCase() === pgnMe.toLowerCase());
     acc ??= { id: newId(), site: 'pgn', username: pgnMe, addedAt: new Date().toISOString(), gameCount: 0 };
     const games = gamesFromPgn(pgnText, acc);
-    await storage.putGames(games);
-    await storage.putAccount({
-      ...acc,
-      gameCount: await storage.countGames(acc.id),
-      lastSyncAt: new Date().toISOString(),
-    });
+    try {
+      await storage.putAccount(acc); // with a server, the account must exist before its games
+      await storage.putGames(games);
+      await storage.putAccount({
+        ...acc,
+        gameCount: await storage.countGames(acc.id),
+        lastSyncAt: new Date().toISOString(),
+      });
+    } catch (e) {
+      failed(e);
+      return;
+    }
     pgnOpen = false;
     myGames.invalidate();
     toasts.show(`Imported ${games.length} game${games.length === 1 ? '' : 's'} played by ${pgnMe}`);
@@ -271,9 +297,15 @@
 <main class="games">
   <section class="card">
     <h2>Accounts</h2>
-    <p class="muted">
-      Games are downloaded to this device. Add as many Lichess and Chess.com accounts as you like. Logging in to Lichess
-      downloads your games three times faster (60 instead of 20 per second); Chess.com needs no login.
+    <p class="muted" data-testid="accounts-intro">
+      {#if sync.serverMode}
+        Your server downloads your games and keeps them up to date (new games every few hours), so every device you log
+        in on has them without downloading again. Add as many Lichess and Chess.com accounts as you like. Logging in to
+        Lichess downloads three times faster (60 instead of 20 games per second); Chess.com needs no login.
+      {:else}
+        Games are downloaded to this device. Add as many Lichess and Chess.com accounts as you like. Logging in to
+        Lichess downloads your games three times faster (60 instead of 20 per second); Chess.com needs no login.
+      {/if}
     </p>
     <div class="accounts" data-testid="accounts">
       {#each accounts as a (a.id)}
@@ -283,7 +315,7 @@
             <span class="site {a.site}">{siteName(a.site)}</span>
             <strong>{a.username}</strong>
             {#if a.site === 'lichess'}
-              <span class="muted small">{a.token ? '· logged in' : '· not logged in'}</span>
+              <span class="muted small">{loggedIn(a) ? '· logged in' : '· not logged in'}</span>
             {/if}
           </div>
           <div class="muted small" data-testid="account-status">
@@ -300,9 +332,11 @@
             {:else if p?.running}
               <button class="small" onclick={() => gameSync.cancel(a.id)}>Stop</button>
             {:else}
-              <button class="small primary" onclick={() => gameSync.sync(a)} data-testid="sync">Sync</button>
+              <button class="small primary" onclick={() => gameSync.sync(a).catch(failed)} data-testid="sync">
+                Sync
+              </button>
             {/if}
-            {#if a.site === 'lichess' && !a.token}
+            {#if a.site === 'lichess' && !loggedIn(a)}
               <button class="small" onclick={() => startLichessLogin(a.username)} data-testid="lichess-login">
                 Log in (3× faster)
               </button>

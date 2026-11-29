@@ -56,10 +56,22 @@ function summarize(course: Course, lastStudiedAt: string | null): CourseSummary 
 }
 
 export class LocalStorageAdapter implements Storage {
-  private db: Promise<IDBPDatabase<ChessrepDB>>;
+  private name: string;
+  private opened: Promise<IDBPDatabase<ChessrepDB>> | undefined;
 
+  /** `name`: the IndexedDB database; with a server each user gets their own (see `use`). */
   constructor(name = 'chessrep') {
-    this.db = openDB<ChessrepDB>(name, 5, {
+    this.name = name;
+  }
+
+  /** Choose the database before first use (the sync engine does, once it knows who is logged in). */
+  use(name: string): void {
+    if (this.opened && name !== this.name) throw new Error('LocalStorageAdapter: database already open');
+    this.name = name;
+  }
+
+  private get db(): Promise<IDBPDatabase<ChessrepDB>> {
+    this.opened ??= openDB<ChessrepDB>(this.name, 5, {
       upgrade(db, oldVersion) {
         if (oldVersion < 1) {
           db.createObjectStore('courses', { keyPath: 'id' });
@@ -82,6 +94,7 @@ export class LocalStorageAdapter implements Storage {
         if (oldVersion < 5) db.createObjectStore('ideas', { keyPath: 'id' });
       },
     });
+    return this.opened;
   }
 
   async listCourses(): Promise<CourseSummary[]> {
@@ -234,6 +247,44 @@ export class LocalStorageAdapter implements Storage {
     if (note.trim()) notes[key] = note.trimEnd();
     else delete notes[key];
     await db.put('gameNotes', notes, gameId);
+    const times = await this.gameNoteTimes();
+    times[gameId] = new Date().toISOString();
+    await db.put('syncMeta', times, 'gameNoteTimes');
+    const pending = await this.pendingGameNotes();
+    if (!pending.includes(gameId)) await this.setPendingGameNotes([...pending, gameId]);
+  }
+
+  // -------------------------------------------------------------- game sync bookkeeping (server mode)
+
+  /** When each game's notes were last edited (here or, after a pull, elsewhere). */
+  async gameNoteTimes(): Promise<Record<string, string>> {
+    return ((await (await this.db).get('syncMeta', 'gameNoteTimes')) as Record<string, string> | undefined) ?? {};
+  }
+
+  /** Store notes that came from the server. */
+  async storeGameNotes(gameId: string, notes: Record<string, string>, updatedAt: string): Promise<void> {
+    const db = await this.db;
+    await db.put('gameNotes', notes, gameId);
+    const times = await this.gameNoteTimes();
+    times[gameId] = updatedAt;
+    await db.put('syncMeta', times, 'gameNoteTimes');
+  }
+
+  async pendingGameNotes(): Promise<string[]> {
+    return ((await (await this.db).get('syncMeta', 'pendingGameNotes')) as string[] | undefined) ?? [];
+  }
+
+  async setPendingGameNotes(ids: string[]): Promise<void> {
+    await (await this.db).put('syncMeta', ids, 'pendingGameNotes');
+  }
+
+  /** Server cursor: games up to here are stored on this device. */
+  async gamesCursor(): Promise<number> {
+    return ((await (await this.db).get('syncMeta', 'gamesCursor')) as number | undefined) ?? 0;
+  }
+
+  async setGamesCursor(cursor: number): Promise<void> {
+    await (await this.db).put('syncMeta', cursor, 'gamesCursor');
   }
 
   // -------------------------------------------------------------- idea notes

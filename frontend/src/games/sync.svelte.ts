@@ -1,11 +1,17 @@
 /**
- * Download your games. Lichess streams NDJSON oldest-first from the last
- * synced game, so an interrupted sync resumes. Chess.com serves monthly
- * archives; finished months are fetched once, the current month every time.
- * One request at a time; on HTTP 429 wait a full minute (API etiquette).
+ * Download your games. With a server, the server downloads them for you
+ * (backend/app/downloader.py, the same rules) and this only asks it to start
+ * or stop and follows its progress, pulling new games onto the device.
+ *
+ * Without a server the browser downloads: Lichess streams NDJSON oldest-first
+ * from the last synced game, so an interrupted sync resumes. Chess.com serves
+ * monthly archives; finished months are fetched once, the current month every
+ * time. One request at a time; on HTTP 429 wait a full minute (API etiquette).
  */
 import { fromChesscom, fromLichess, type GameAccount, type GameRecord } from '../core/games';
-import { storage } from '../storage';
+import { storage, sync as server } from '../storage';
+import type { ServerGameAccount } from '../storage/server';
+import { api } from '../storage/server';
 import { myGames } from './my-games.svelte';
 
 export interface SyncProgress {
@@ -16,6 +22,7 @@ export interface SyncProgress {
 }
 
 const BATCH = 200;
+const POLL = 2000;
 const sleep = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
     const t = setTimeout(resolve, ms);
@@ -28,17 +35,74 @@ const sleep = (ms: number, signal: AbortSignal) =>
 class GameSync {
   progress = $state<Record<string, SyncProgress>>({});
   private controllers = new Map<string, AbortController>();
+  private polling = false;
 
   isRunning(id: string): boolean {
     return !!this.progress[id]?.running;
   }
 
   cancel(id: string): void {
+    if (server.serverMode) {
+      void api
+        .cancelGameAccount(id)
+        .then(() => this.refresh())
+        .catch(() => undefined);
+      return;
+    }
     this.controllers.get(id)?.abort();
   }
 
+  /** Server mode: fetch the accounts' download state and new games; keep following while any download runs. */
+  async refresh(): Promise<void> {
+    if (!server.serverMode) return;
+    try {
+      this.show(await server.syncGames());
+    } catch {
+      return; // offline: the device copy stays as it is
+    }
+    if (Object.values(this.progress).some((p) => p.running)) void this.follow();
+  }
+
+  private show(accounts: ServerGameAccount[]): void {
+    const next: Record<string, SyncProgress> = {};
+    for (const a of accounts) {
+      const s = a.status;
+      if (s)
+        next[a.id] = {
+          running: s.running,
+          fetched: s.fetched,
+          message: s.message,
+          ...(s.error ? { error: s.error } : {}),
+        };
+      else if (a.lastError) next[a.id] = { running: false, fetched: 0, message: 'Failed', error: a.lastError };
+    }
+    this.progress = next;
+  }
+
+  private async follow(): Promise<void> {
+    if (this.polling) return;
+    this.polling = true;
+    try {
+      while (Object.values(this.progress).some((p) => p.running)) {
+        await new Promise((r) => setTimeout(r, POLL));
+        this.show(await server.syncGames());
+      }
+    } catch {
+      // offline: stop following; the next refresh picks it up again
+    } finally {
+      this.polling = false;
+      myGames.invalidate();
+    }
+  }
+
   async sync(account: GameAccount): Promise<void> {
-    if (this.isRunning(account.id) || account.site === 'pgn') return;
+    if (account.site === 'pgn') return;
+    if (server.serverMode) {
+      await api.syncGameAccount(account.id);
+      await this.refresh();
+      return;
+    }
+    if (this.isRunning(account.id)) return;
     const ctrl = new AbortController();
     this.controllers.set(account.id, ctrl);
     this.set(account.id, { running: true, fetched: 0, message: 'Starting…' });
@@ -165,12 +229,17 @@ class GameSync {
       : '';
     const todo = archives.filter((u) => !done.has(u) && (u.split('/games/')[1] ?? '') >= fromMonth);
     let i = 0;
+    const failed: string[] = [];
     for (const url of todo) {
       i++;
       const month = url.split('/games/')[1] ?? '';
       this.bump(acc.id, 0, `Downloading Chess.com ${month} (${i}/${todo.length})…`);
       const r = await this.fetchWithBackoff(url, {}, acc.id, signal);
-      if (!r.ok) throw new Error(`Chess.com answered ${r.status} for ${month}`);
+      if (!r.ok) {
+        // Chess.com sometimes cannot serve one month (an error on their side): skip it, retry next sync.
+        failed.push(month);
+        continue;
+      }
       const { games = [] } = (await r.json()) as { games?: unknown[] };
       const sinceIso = acc.since ? new Date(acc.since).toISOString() : '';
       const recs = games.map((g) => fromChesscom(g, acc)).filter((g): g is GameRecord => !!g && g.playedAt >= sinceIso);
@@ -180,6 +249,7 @@ class GameSync {
       await storage.putAccount(acc);
       this.bump(acc.id, recs.length, `Downloading Chess.com ${month} (${i}/${todo.length})…`);
     }
+    if (failed.length) throw new Error(`Chess.com could not send ${failed.join(', ')}; trying again next sync`);
   }
 }
 

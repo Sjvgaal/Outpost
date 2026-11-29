@@ -1,82 +1,25 @@
 import { expect, test } from '../fixtures';
-import type { Browser, BrowserContext, Page } from '@playwright/test';
-import { newMoveRow, play, row } from '../helpers';
-
-const PASSWORD = 'e2e-password';
-
-async function login(page: Page) {
-  await page.goto('/');
-  await page.getByTestId('login-password').fill(PASSWORD);
-  await page.getByTestId('login-submit').click();
-  await expect(page.getByTestId('new-course')).toBeVisible();
-  await expect(page.getByTestId('sync-badge')).toHaveAttribute('data-status', 'synced');
-}
-
-/** A second "device": its own browser context (own IndexedDB and cookies). */
-async function device(browser: Browser, contexts: BrowserContext[]): Promise<Page> {
-  const ctx = await browser.newContext({ serviceWorkers: 'block' });
-  contexts.push(ctx);
-  const page = await ctx.newPage();
-  await page.route('**/api/explorer?**', (r) => r.fulfill({ json: { white: 0, draws: 0, black: 0, moves: [] } }));
-  await page.route('https://lichess.org/api/cloud-eval**', (r) => r.fulfill({ status: 404, json: {} }));
-  await login(page);
-  return page;
-}
-
-async function createCourse(page: Page, title: string) {
-  await page.getByTestId('new-course').first().click();
-  await page.getByTestId('new-title').fill(title);
-  await page.getByTestId('new-root').fill('1.d4');
-  await page.getByTestId('create-course').click();
-  await play(newMoveRow(page).getByTestId('row-board'), ['d7d5', 'c2c4']);
-  await newMoveRow(page).getByTestId('add-line').click();
-  await play(newMoveRow(page).getByTestId('row-board'), ['g8f6', 'c2c4']);
-  await newMoveRow(page).getByTestId('add-line').click();
-  await expect(page.getByTestId('sync-badge')).toHaveAttribute('data-status', 'synced', { timeout: 15_000 });
-}
-
-async function openCourse(page: Page, title: string) {
-  await page.goto('/');
-  await page.locator(`[data-testid="course-tile"][data-title="${title}"]`).getByRole('link').first().click();
-  await expect(page.getByTestId('anchor-board')).toBeVisible();
-}
-
-async function writeNote(page: Page, san: string, text: string) {
-  const r = row(page, san);
-  await r
-    .getByTestId('position-note')
-    .getByRole('button', { name: /plans|edit/i })
-    .first()
-    .click();
-  await r.getByTestId('note-textarea').fill(text);
-  await r.getByTestId('note-textarea').press('Escape');
-}
-
-const unique = (name: string) => `${name} ${Math.random().toString(36).slice(2, 8)}`;
+import type { BrowserContext, Page } from '@playwright/test';
+import { play, row } from '../helpers';
+import { createCourse, device, newUser, openCourse, unique, writeNote, type TestUser } from './server-helpers';
 
 let contexts: BrowserContext[] = [];
+let user: TestUser;
+test.beforeEach(() => {
+  user = newUser();
+});
 test.afterEach(async () => {
   await Promise.all(contexts.map((c) => c.close()));
   contexts = [];
 });
 
-test('the server asks for the password', async ({ page }) => {
-  await page.goto('/');
-  await page.getByTestId('login-password').fill('wrong');
-  await page.getByTestId('login-submit').click();
-  await expect(page.getByTestId('login-error')).toHaveText('Wrong password.');
-  await page.getByTestId('login-password').fill(PASSWORD);
-  await page.getByTestId('login-submit').click();
-  await expect(page.getByTestId('sync-badge')).toHaveText(/Synced/);
-});
-
 test('a note edited on the iPad appears on the desktop after a refresh', async ({ browser }) => {
   test.setTimeout(60_000);
   const title = unique('Sync');
-  const desktop = await device(browser, contexts);
+  const desktop = await device(browser, contexts, user);
   await createCourse(desktop, title);
 
-  const ipad = await device(browser, contexts);
+  const ipad = await device(browser, contexts, user);
   await openCourse(ipad, title);
   await writeNote(ipad, 'd5', 'Written on the iPad');
   await expect(ipad.getByTestId('sync-badge')).toHaveAttribute('data-status', 'synced', { timeout: 15_000 });
@@ -89,9 +32,9 @@ test('a note edited on the iPad appears on the desktop after a refresh', async (
 test('an offline edit syncs when the connection comes back', async ({ browser }) => {
   test.setTimeout(60_000);
   const title = unique('Offline');
-  const desktop = await device(browser, contexts);
+  const desktop = await device(browser, contexts, user);
   await createCourse(desktop, title);
-  const ipad = await device(browser, contexts);
+  const ipad = await device(browser, contexts, user);
   await openCourse(ipad, title);
 
   await ipad.context().setOffline(true);
@@ -110,9 +53,9 @@ test('an offline edit syncs when the connection comes back', async ({ browser })
 test('edits to different notes on two devices are merged', async ({ browser }) => {
   test.setTimeout(60_000);
   const title = unique('Merge');
-  const desktop = await device(browser, contexts);
+  const desktop = await device(browser, contexts, user);
   await createCourse(desktop, title);
-  const ipad = await device(browser, contexts);
+  const ipad = await device(browser, contexts, user);
   await openCourse(ipad, title);
 
   // Both devices have the course open and edit different positions without reloading.
@@ -133,9 +76,9 @@ test('edits to different notes on two devices are merged', async ({ browser }) =
 test('deleting a course on one device removes it on the other', async ({ browser }) => {
   test.setTimeout(60_000);
   const title = unique('Delete');
-  const desktop = await device(browser, contexts);
+  const desktop = await device(browser, contexts, user);
   await createCourse(desktop, title);
-  const ipad = await device(browser, contexts);
+  const ipad = await device(browser, contexts, user);
   const tile = (p: Page) => p.locator(`[data-testid="course-tile"][data-title="${title}"]`);
   await expect(tile(ipad)).toHaveCount(1);
 
@@ -153,7 +96,7 @@ test('deleting a course on one device removes it on the other', async ({ browser
 test('trainer progress made on one device shows on the other', async ({ browser }) => {
   test.setTimeout(90_000);
   const title = unique('Train');
-  const desktop = await device(browser, contexts);
+  const desktop = await device(browser, contexts, user);
   await createCourse(desktop, title); // two positions to know: after 1...d5 (c4) and 1...Nf6 (c4)
   await expect(desktop.getByTestId('train-button')).toContainText('0 due · 2 new');
 
@@ -170,7 +113,7 @@ test('trainer progress made on one device shows on the other', async ({ browser 
   await expect(desktop.getByTestId('trainer-summary')).toContainText('2 reviewed');
   await expect(desktop.getByTestId('sync-badge')).toHaveAttribute('data-status', 'synced', { timeout: 15_000 });
 
-  const ipad = await device(browser, contexts);
+  const ipad = await device(browser, contexts, user);
   await openCourse(ipad, title);
   await expect(ipad.getByTestId('train-button')).toContainText(/^Train$/);
 });
@@ -178,7 +121,7 @@ test('trainer progress made on one device shows on the other', async ({ browser 
 test('idea notes sync between devices', async ({ browser }) => {
   test.setTimeout(60_000);
   const title = unique('Idea');
-  const desktop = await device(browser, contexts);
+  const desktop = await device(browser, contexts, user);
   await desktop.goto('/#/ideas');
   await desktop.getByTestId('new-idea-title').fill(title);
   await desktop.getByTestId('new-idea').click();
@@ -188,10 +131,11 @@ test('idea notes sync between devices', async ({ browser }) => {
     .click();
   await desktop.getByTestId('note-textarea').fill('Written on the desktop');
   await desktop.getByTestId('note-textarea').press('Escape');
+  await expect(desktop.getByTestId('idea-body')).toContainText('Written on the desktop'); // saved
   await desktop.goto('/');
   await expect(desktop.getByTestId('sync-badge')).toHaveAttribute('data-status', 'synced', { timeout: 15_000 });
 
-  const ipad = await device(browser, contexts);
+  const ipad = await device(browser, contexts, user);
   await ipad.goto(`/#/idea/${encodeURIComponent(title)}`);
   await expect(ipad.getByTestId('idea-body')).toContainText('Written on the desktop');
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { createCourse, rootKey } from '../../src/core/course';
 import {
   analyseGames,
@@ -301,5 +302,23 @@ describe('PGN games', () => {
   it('gives a stable id, so importing twice does not duplicate', () => {
     expect(gamesFromPgn(pgn, account).map((g) => g.id)).toEqual(gamesFromPgn(pgn, account).map((g) => g.id));
     expect(gamesFromPgn(pgn + '\n' + pgn, account)).toHaveLength(2);
+  });
+});
+
+describe('import vectors shared with the backend (testdata/game-import-vectors.json)', () => {
+  interface Vector {
+    name: string;
+    account: GameAccount;
+    raw: unknown;
+    expected: unknown;
+  }
+  const vectors = JSON.parse(
+    readFileSync(new URL('../../../testdata/game-import-vectors.json', import.meta.url), 'utf8'),
+  ) as { lichess: Vector[]; chesscom: Vector[] };
+  it.each(vectors.lichess.map((v) => [v.name, v] as const))('Lichess: %s', (_, v) => {
+    expect(fromLichess(v.raw, v.account) ?? null).toEqual(v.expected);
+  });
+  it.each(vectors.chesscom.map((v) => [v.name, v] as const))('Chess.com: %s', (_, v) => {
+    expect(fromChesscom(v.raw, v.account) ?? null).toEqual(v.expected);
   });
 });

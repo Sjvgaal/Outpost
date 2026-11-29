@@ -1,54 +1,75 @@
-"""Single-user login: a signed, httpOnly session cookie."""
+"""User accounts: username + password, a signed httpOnly session cookie.
+
+The cookie holds `user id . session version . expiry . HMAC`. Changing the password bumps
+the session version, which ends every other session of that user.
+"""
 
 from __future__ import annotations
 
 import base64
 import hashlib
 import hmac
+import re
 import time
 
 from fastapi import HTTPException, Request
 
-from .config import Settings
-from .passwords import verify_password
-
 COOKIE = "chessrep_session"
+USERNAME = re.compile(r"^[A-Za-z0-9_.-]{2,32}$")
+MIN_PASSWORD = 8
 
 
-def make_token(secret: bytes, days: int) -> str:
-    expires = str(int(time.time()) + days * 86400)
-    sig = hmac.new(secret, expires.encode(), hashlib.sha256).digest()
-    return f"{expires}.{base64.urlsafe_b64encode(sig).decode().rstrip('=')}"
+def _sign(secret: bytes, payload: str) -> str:
+    return base64.urlsafe_b64encode(hmac.new(secret, payload.encode(), hashlib.sha256).digest()).decode().rstrip("=")
 
 
-def valid_token(secret: bytes, token: str | None) -> bool:
-    if not token or "." not in token:
-        return False
-    expires, sig = token.split(".", 1)
-    good = base64.urlsafe_b64encode(hmac.new(secret, expires.encode(), hashlib.sha256).digest()).decode().rstrip("=")
-    return hmac.compare_digest(sig, good) and expires.isdigit() and int(expires) > time.time()
+def make_token(secret: bytes, uid: int, version: int, days: int) -> str:
+    payload = f"{uid}.{version}.{int(time.time()) + days * 86400}"
+    return f"{payload}.{_sign(secret, payload)}"
 
 
-def check_password(settings: Settings, password: str) -> bool:
-    if settings.password_hash:
-        return verify_password(password, settings.password_hash)
-    if settings.password_plain:
-        return hmac.compare_digest(password.encode(), settings.password_plain.encode())
-    return False
+def read_token(secret: bytes, token: str | None) -> tuple[int, int] | None:
+    """(user id, session version) of a valid, unexpired token."""
+    parts = (token or "").split(".")
+    if len(parts) != 4 or not all(p.isdigit() for p in parts[:3]):
+        return None
+    uid, version, expires, sig = parts
+    if not hmac.compare_digest(sig, _sign(secret, f"{uid}.{version}.{expires}")) or int(expires) <= time.time():
+        return None
+    return int(uid), int(version)
 
 
-def is_authenticated(settings: Settings, secret: bytes, request: Request) -> bool:
-    return settings.auth_mode == "none" or valid_token(secret, request.cookies.get(COOKIE))
-
-
-def require_auth(request: Request) -> None:
+def session_user(request: Request) -> dict | None:
     app = request.app
-    if not is_authenticated(app.state.settings, app.state.secret, request):
+    found = read_token(app.state.secret, request.cookies.get(COOKIE))
+    if not found:
+        return None
+    user = app.state.db.user_by_id(found[0])
+    return user if user and user["session_version"] == found[1] else None
+
+
+def require_user(request: Request) -> int:
+    """FastAPI dependency: the logged-in user's id (401 otherwise)."""
+    user = session_user(request)
+    if not user:
         raise HTTPException(status_code=401, detail="login required")
+    return user["id"]
+
+
+def check_username(username: str) -> str:
+    if not USERNAME.match(username):
+        raise HTTPException(status_code=400, detail="username: 2–32 letters, digits, _ . or -")
+    return username
+
+
+def check_new_password(password: str) -> str:
+    if len(password) < MIN_PASSWORD:
+        raise HTTPException(status_code=400, detail=f"password: at least {MIN_PASSWORD} characters")
+    return password
 
 
 class LoginThrottle:
-    """At most `limit` failed logins per client per minute."""
+    """At most `limit` failed attempts per client per minute."""
 
     def __init__(self, limit: int = 10) -> None:
         self.limit = limit

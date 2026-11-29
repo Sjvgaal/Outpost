@@ -8,12 +8,18 @@
  * course. Edits made while a request was in flight are re-applied on top of
  * it, so nothing is lost. Without a backend (plain `npm run dev`) the engine
  * stays in 'local' mode and does nothing.
+ *
+ * With a server, everything belongs to the logged-in user, and each user has
+ * their own IndexedDB database on the device (`chessrep-user-<id>`), chosen
+ * before anything is read. The last user is remembered so the app still opens
+ * their data offline. Games are downloaded by the server; this device keeps a
+ * copy (pulled with a cursor, so nothing is fetched twice).
  */
 import { applyOps, diffCourse } from '../core/sync-ops';
 import { mergeCards } from '../core/srs';
 import { cloneCourse } from '../core/course';
 import type { Course } from '../core/types';
-import { api, ApiError } from './server';
+import { api, ApiError, deviceCopy, type ServerGameAccount, type User } from './server';
 import type { LocalStorageAdapter } from './local';
 
 export type SyncStatus = 'starting' | 'local' | 'login' | 'syncing' | 'synced' | 'pending' | 'offline' | 'error';
@@ -28,6 +34,18 @@ interface Watcher {
 
 const FLUSH_DELAY = 1500;
 const POLL_INTERVAL = 30_000;
+const USER_KEY = 'chessrep.user';
+
+/** The IndexedDB database of one user on this device. */
+export const userDatabase = (user: User) => `chessrep-user-${user.id}`;
+
+function rememberedUser(): User | undefined {
+  try {
+    return (JSON.parse(localStorage.getItem(USER_KEY) ?? 'null') as User | null) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 const editTime = (c: Course) => {
   const t = Date.parse(c.updatedAt);
@@ -39,7 +57,10 @@ export class SyncEngine {
   /** Bumped when courses change because of a sync (so lists can refresh). */
   version = $state(0);
   lastError = $state('');
-  authMode = $state('');
+  /** Logged-in user (server mode). */
+  user = $state<User | undefined>();
+  /** The server lets new people create an account. */
+  signupOpen = $state(false);
 
   private dirty = new Set<string>();
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -47,6 +68,7 @@ export class SyncEngine {
   private again = false;
   private watchers = new Map<string, Watcher>();
   private locks = new Map<string, Promise<unknown>>();
+  private gameListeners = new Set<() => void>();
 
   constructor(private local: LocalStorageAdapter) {}
 
@@ -54,36 +76,68 @@ export class SyncEngine {
     return this.status !== 'starting' && this.status !== 'local';
   }
 
+  /** Find the server and the logged-in user, and open their data. Call before anything reads storage. */
   async start(): Promise<void> {
     const health = await api.health();
-    if (!health) {
+    const remembered = rememberedUser();
+    if (health.kind === 'none' || (health.kind === 'unreachable' && !remembered)) {
+      // No server (plain `npm run dev`), or never logged in here: this device only.
+      localStorage.removeItem(USER_KEY);
       this.status = 'local';
       return;
     }
-    this.authMode = health.authMode;
+    if (health.kind === 'unreachable') {
+      // Offline: open the last user's data; sync when the server is back.
+      this.useUser(remembered!);
+      this.status = 'offline';
+      this.listen();
+      return;
+    }
+    this.signupOpen = health.signup;
+    let me: User;
     try {
-      await api.me();
+      me = await api.me();
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) {
+      if (!(e instanceof ApiError && e.status === 401) && remembered) {
+        me = remembered; // the server answered, then didn't: carry on offline
+      } else {
         this.status = 'login';
         return;
       }
     }
+    this.useUser(me);
     this.status = 'syncing';
     this.listen();
     await this.syncAll();
   }
 
-  async login(password: string): Promise<void> {
-    await api.login(password);
-    this.status = 'syncing';
-    this.listen();
-    await this.syncAll();
+  private useUser(user: User): void {
+    this.user = user;
+    localStorage.setItem(USER_KEY, JSON.stringify(user));
+    this.local.use(userDatabase(user));
   }
 
+  /**
+   * Log in (or create an account), then reload: the page starts again with
+   * that user's own data, and nothing of a previous user stays in memory.
+   */
+  async login(username: string, password: string, create = false): Promise<void> {
+    const user = create ? await api.signup(username, password) : await api.login(username, password);
+    localStorage.setItem(USER_KEY, JSON.stringify(user));
+    location.reload();
+  }
+
+  /** Log out and reload. This user's data stays on the device for their next login. */
   async logout(): Promise<void> {
     await api.logout().catch(() => undefined);
-    this.status = 'login';
+    localStorage.removeItem(USER_KEY);
+    location.reload();
+  }
+
+  /** Notified when games arrive or go (downloaded by the server, or removed on another device). */
+  onGames(fn: () => void): () => void {
+    this.gameListeners.add(fn);
+    return () => this.gameListeners.delete(fn);
   }
 
   /**
@@ -115,6 +169,11 @@ export class SyncEngine {
     if (this.status === 'synced' || this.status === 'error') this.status = 'pending';
     clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.syncAll(), FLUSH_DELAY);
+  }
+
+  /** Game notes changed: send them soon. */
+  markGamesDirty(): void {
+    this.markTrainingDirty();
   }
 
   /** Idea notes changed: send them soon. */
@@ -213,7 +272,10 @@ export class SyncEngine {
       await this.syncTraining();
       // 5. Idea notes: the same, per idea.
       await this.syncIdeas();
-      this.status = this.dirty.size || (await this.local.pendingDeletes()).length ? 'pending' : 'synced';
+      // 6. Game accounts, new games (downloaded by the server) and game notes.
+      await this.syncGames();
+      // Anything edited while this cycle ran is sent by the next one: say so, not "Synced".
+      this.status = (await this.hasUnsent()) ? 'pending' : 'synced';
       this.lastError = '';
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) this.status = 'login';
@@ -224,6 +286,12 @@ export class SyncEngine {
         this.lastError = (e as Error).message;
       }
     }
+  }
+
+  private async hasUnsent(): Promise<boolean> {
+    if (this.dirty.size || (await this.local.pendingDeletes()).length) return true;
+    if ((await this.local.pendingIdeas()).length || (await this.local.pendingGameNotes()).length) return true;
+    return (await this.local.listTraining()).some((t) => t.pending.length > 0);
   }
 
   /** Send one course's local changes and adopt the merged result. */
@@ -315,6 +383,56 @@ export class SyncEngine {
       await this.local.storeIdea(remote, false);
       this.version++;
     }
+  }
+
+  /**
+   * Bring this device's copy of the games up to date: the account list (with
+   * the server's download progress), games stored since the last pull, and
+   * game notes (later edit wins per game). Returns the accounts.
+   */
+  async syncGames(): Promise<ServerGameAccount[]> {
+    const accounts = await api.gameAccounts();
+    let changed = false;
+    const known = new Set(accounts.map((a) => a.id));
+    for (const old of await this.local.listAccounts()) {
+      if (known.has(old.id)) continue;
+      await this.local.deleteAccount(old.id); // removed on another device
+      changed = true;
+    }
+    for (const a of accounts) {
+      await this.local.putAccount(deviceCopy(a));
+    }
+    for (let after = await this.local.gamesCursor(); ;) {
+      const page = await api.games(after);
+      if (page.games.length) {
+        await this.local.putGames(page.games);
+        changed = true;
+      }
+      await this.local.setGamesCursor(page.next);
+      after = page.next;
+      if (!page.more) break;
+    }
+    // Game notes written here.
+    for (const gameId of await this.local.pendingGameNotes()) {
+      const sentAt = (await this.local.gameNoteTimes())[gameId] ?? new Date().toISOString();
+      const notes = await this.local.getGameNotes(gameId);
+      const kept = await api.putGameNotes({ gameId, notes, updatedAt: sentAt });
+      await this.lock(`game-notes:${gameId}`, async () => {
+        if ((await this.local.gameNoteTimes())[gameId] !== sentAt) return; // edited again meanwhile
+        if (kept.updatedAt !== sentAt) await this.local.storeGameNotes(gameId, kept.notes, kept.updatedAt);
+        await this.local.setPendingGameNotes((await this.local.pendingGameNotes()).filter((x) => x !== gameId));
+      });
+    }
+    // ... and elsewhere.
+    const pending = new Set(await this.local.pendingGameNotes());
+    const times = await this.local.gameNoteTimes();
+    for (const remote of await api.gameNotes()) {
+      if (pending.has(remote.gameId) || (times[remote.gameId] ?? '') >= remote.updatedAt) continue;
+      await this.local.storeGameNotes(remote.gameId, remote.notes, remote.updatedAt);
+      changed = true;
+    }
+    if (changed) for (const fn of this.gameListeners) fn();
+    return accounts;
   }
 
   private async adopt(course: Course, revision: number): Promise<void> {

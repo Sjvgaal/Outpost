@@ -19,8 +19,15 @@ export interface GameAccount {
   id: string;
   site: Site;
   username: string;
-  /** Lichess OAuth token (no scopes): faster downloads. Never leaves this device. */
+  /**
+   * Lichess OAuth token (no scopes): faster downloads. Without a server it stays on this
+   * device; with one it is handed to the server (which downloads) and not kept here.
+   */
   token?: string;
+  /** With a server: the server holds a Lichess login for this account. */
+  lichessLogin?: boolean;
+  /** With a server: why the last download failed. */
+  lastError?: string;
   addedAt: string;
   lastSyncAt?: string;
   /** Lichess: createdAt (ms) of the newest downloaded game. */

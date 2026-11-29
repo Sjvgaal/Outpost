@@ -1,8 +1,9 @@
-/** Client for the chessrep backend (phase 3). Only the sync engine uses it. */
+/** Client for the chessrep backend (phase 3). Only the storage layer and the sync engine use it. */
 import type { Course } from '../core/types';
 import type { SyncOp } from '../core/sync-ops';
 import type { Card } from '../core/srs';
 import type { Idea } from '../core/ideas';
+import type { GameAccount, GameRecord } from '../core/games';
 
 export class ApiError extends Error {
   constructor(
@@ -19,6 +20,39 @@ export interface ServerCourseEntry {
   revision: number;
   deleted: boolean;
   title?: string;
+}
+
+export interface User {
+  id: number;
+  username: string;
+}
+
+/** What /api/health says: a chessrep server, nothing (plain `npm run dev`), or no answer at all. */
+export type Health =
+  { kind: 'server'; signup: boolean; explorer: boolean } | { kind: 'none' } | { kind: 'unreachable' };
+
+/** Download state of a game account on the server. */
+export interface ServerProgress {
+  running: boolean;
+  queued?: boolean;
+  fetched: number;
+  message: string;
+  error?: string;
+}
+
+export type ServerGameAccount = GameAccount & { status?: ServerProgress };
+
+/** The account as this device keeps it: without the server's download state. */
+export function deviceCopy(a: ServerGameAccount): GameAccount {
+  const copy = { ...a };
+  delete copy.status;
+  return copy;
+}
+
+export interface ServerGameNotes {
+  gameId: string;
+  notes: Record<string, string>;
+  updatedAt: string;
 }
 
 export interface ServerCourse {
@@ -40,34 +74,57 @@ async function call<T>(method: string, path: string, body?: unknown, headers: Re
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
+const enc = encodeURIComponent;
+
 export const api = {
-  /** Undefined when no chessrep backend answers (local-only mode, e.g. `npm run dev`). */
-  async health(): Promise<{ authMode: string; explorer: boolean } | undefined> {
+  async health(): Promise<Health> {
+    let res: Response;
     try {
-      const res = await fetch('/api/health', { credentials: 'same-origin' });
-      if (!res.ok) return undefined;
-      const body = (await res.json()) as { app?: string; authMode: string; explorer: boolean };
-      return body.app === 'chessrep' ? body : undefined;
+      res = await fetch('/api/health', { credentials: 'same-origin' });
     } catch {
-      return undefined;
+      return { kind: 'unreachable' };
     }
+    if (!res.ok) return { kind: 'none' };
+    const body = (await res.json().catch(() => ({}))) as { app?: string; signup?: boolean; explorer?: boolean };
+    return body.app === 'chessrep'
+      ? { kind: 'server', signup: !!body.signup, explorer: !!body.explorer }
+      : { kind: 'none' };
   },
-  me: () => call<{ authenticated: boolean }>('GET', '/api/me'),
-  login: (password: string) => call<void>('POST', '/api/login', { password }),
+  me: () => call<User>('GET', '/api/me'),
+  login: (username: string, password: string) => call<User>('POST', '/api/login', { username, password }),
+  signup: (username: string, password: string) => call<User>('POST', '/api/signup', { username, password }),
+  changePassword: (current: string, next: string) =>
+    call<User>('POST', '/api/account/password', { current, new: next }),
   logout: () => call<void>('POST', '/api/logout'),
   list: () => call<ServerCourseEntry[]>('GET', '/api/courses'),
-  get: (id: string) => call<ServerCourse>('GET', `/api/courses/${encodeURIComponent(id)}`),
-  put: (course: Course, ts: number) =>
-    call<ServerCourse>('PUT', `/api/courses/${encodeURIComponent(course.id)}`, { course, ts }),
-  patch: (id: string, ops: SyncOp[]) => call<ServerCourse>('PATCH', `/api/courses/${encodeURIComponent(id)}`, { ops }),
-  remove: (id: string) => call<void>('DELETE', `/api/courses/${encodeURIComponent(id)}`),
+  get: (id: string) => call<ServerCourse>('GET', `/api/courses/${enc(id)}`),
+  put: (course: Course, ts: number) => call<ServerCourse>('PUT', `/api/courses/${enc(course.id)}`, { course, ts }),
+  patch: (id: string, ops: SyncOp[]) => call<ServerCourse>('PATCH', `/api/courses/${enc(id)}`, { ops }),
+  remove: (id: string) => call<void>('DELETE', `/api/courses/${enc(id)}`),
   ideasList: () => call<Idea[]>('GET', '/api/ideas'),
-  ideaPut: (idea: Idea) => call<Idea>('PUT', `/api/ideas/${encodeURIComponent(idea.id)}`, { idea }),
+  ideaPut: (idea: Idea) => call<Idea>('PUT', `/api/ideas/${enc(idea.id)}`, { idea }),
   trainingList: () => call<{ courseId: string; revision: number }[]>('GET', '/api/training'),
   trainingGet: (courseId: string) =>
-    call<{ cards: Record<string, Card>; revision: number }>('GET', `/api/training/${encodeURIComponent(courseId)}`),
+    call<{ cards: Record<string, Card>; revision: number }>('GET', `/api/training/${enc(courseId)}`),
   trainingPatch: (courseId: string, cards: Card[]) =>
-    call<{ cards: Record<string, Card>; revision: number }>('PATCH', `/api/training/${encodeURIComponent(courseId)}`, {
-      cards,
+    call<{ cards: Record<string, Card>; revision: number }>('PATCH', `/api/training/${enc(courseId)}`, { cards }),
+  gameAccounts: () => call<ServerGameAccount[]>('GET', '/api/game-accounts'),
+  /** Add an account (the server starts downloading), or hand it a Lichess login token. */
+  putGameAccount: (a: GameAccount) =>
+    call<ServerGameAccount>('PUT', `/api/game-accounts/${enc(a.id)}`, {
+      site: a.site,
+      username: a.username,
+      addedAt: a.addedAt,
+      since: a.since ?? null,
+      token: a.token ?? null,
     }),
+  deleteGameAccount: (id: string) => call<void>('DELETE', `/api/game-accounts/${enc(id)}`),
+  syncGameAccount: (id: string) => call<ServerGameAccount>('POST', `/api/game-accounts/${enc(id)}/sync`),
+  cancelGameAccount: (id: string) => call<ServerGameAccount>('POST', `/api/game-accounts/${enc(id)}/cancel`),
+  games: (after: number) =>
+    call<{ games: GameRecord[]; next: number; more: boolean }>('GET', `/api/games?after=${after}&limit=2000`),
+  uploadGames: (games: GameRecord[]) => call<{ added: number }>('POST', '/api/games', { games }),
+  gameNotes: () => call<ServerGameNotes[]>('GET', '/api/game-notes'),
+  putGameNotes: (e: ServerGameNotes) =>
+    call<ServerGameNotes>('PUT', `/api/game-notes/${enc(e.gameId)}`, { notes: e.notes, updatedAt: e.updatedAt }),
 };

@@ -1,12 +1,8 @@
-"""Password hashing with scrypt (stdlib only).
-
-Generate a hash for APP_PASSWORD_HASH:  python -m app.passwords
-"""
+"""Password hashing with scrypt (stdlib only). Accounts are managed with `python -m app.users`."""
 
 from __future__ import annotations
 
 import base64
-import getpass
 import hashlib
 import hmac
 import secrets
@@ -37,12 +33,3 @@ def verify_password(password: str, stored: str) -> bool:
         return hmac.compare_digest(got, base64.b64decode(digest))
     except (ValueError, TypeError):
         return False
-
-
-if __name__ == "__main__":
-    first = getpass.getpass("New app password: ")
-    if first != getpass.getpass("Repeat: "):
-        raise SystemExit("Passwords do not match")
-    if len(first) < 8:
-        raise SystemExit("Use at least 8 characters")
-    print(hash_password(first))

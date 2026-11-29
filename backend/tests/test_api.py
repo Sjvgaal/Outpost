@@ -1,6 +1,6 @@
 import json
 
-from app.auth import COOKIE
+from conftest import PASSWORD, signup
 
 COURSE = {
     "format": "chessrep",
@@ -23,57 +23,18 @@ def note_op(key, note, ts):
     return {"op": "position", "key": key, "value": {"note": note, "tags": [], "updatedAt": "x"}, "ts": ts}
 
 
-# ------------------------------------------------------------------ auth
+# ------------------------------------------------------------------ public
 
 
 def test_health_is_public(make_client):
     c = make_client()
-    assert c.get("/api/health").json() == {"app": "chessrep", "authMode": "password", "explorer": True}
+    assert c.get("/api/health").json() == {"app": "chessrep", "signup": True, "explorer": True}
 
 
 def test_api_needs_login(make_client):
     c = make_client()
-    assert c.get("/api/courses").status_code == 401
-    assert c.get("/api/me").status_code == 401
-    assert c.post("/api/login", json={"password": "wrong"}).status_code == 401
-    r = c.post("/api/login", json={"password": "correct horse"})
-    assert r.status_code == 204
-    cookie = r.headers["set-cookie"]
-    assert "httponly" in cookie.lower() and "samesite=lax" in cookie.lower()
-    assert c.get("/api/me").json() == {"authenticated": True}
-    c.post("/api/logout")
-    c.cookies.clear()
-    assert c.get("/api/courses").status_code == 401
-
-
-def test_forged_or_expired_cookie_is_rejected(make_client):
-    c = make_client()
-    c.cookies.set(COOKIE, "9999999999.forged")
-    assert c.get("/api/courses").status_code == 401
-    c.cookies.set(COOKIE, "1.whatever")
-    assert c.get("/api/courses").status_code == 401
-
-
-def test_login_is_throttled(make_client):
-    c = make_client()
-    codes = [c.post("/api/login", json={"password": "nope"}).status_code for _ in range(11)]
-    assert codes[:10] == [401] * 10 and codes[10] == 429
-
-
-def test_auth_mode_none(make_client):
-    c = make_client(auth_mode="none", password_hash=None)
-    assert c.get("/api/courses").status_code == 200
-
-
-def test_plain_password_for_local_testing(make_client):
-    c = make_client(password_hash=None, password_plain="pw")
-    assert c.post("/api/login", json={"password": "pw"}).status_code == 204
-
-
-def test_secure_cookie_behind_https_proxy(make_client):
-    c = make_client()
-    r = c.post("/api/login", json={"password": "correct horse"}, headers={"X-Forwarded-Proto": "https"})
-    assert "secure" in r.headers["set-cookie"].lower()
+    for path in ("/api/courses", "/api/me", "/api/ideas", "/api/training", "/api/game-accounts", "/api/games"):
+        assert c.get(path).status_code == 401, path
 
 
 # ------------------------------------------------------------------ courses
@@ -133,11 +94,10 @@ def test_patch_validates_ops_and_needs_the_course(client):
 
 
 def test_data_survives_a_restart(make_client, tmp_path):
-    a = make_client()
-    a.post("/api/login", json={"password": "correct horse"})
+    a = signup(make_client())
     a.put("/api/courses/c1", json={"course": COURSE})
     b = make_client()
-    b.post("/api/login", json={"password": "correct horse"})
+    b.post("/api/login", json={"username": "alice", "password": PASSWORD})
     assert b.get("/api/courses/c1").json()["course"]["title"] == "1.d4"
 
 
@@ -156,8 +116,7 @@ def test_explorer_proxy_uses_token_and_caches(client, fake_lichess):
 
 
 def test_explorer_needs_a_token(make_client):
-    c = make_client(lichess_token=None)
-    c.post("/api/login", json={"password": "correct horse"})
+    c = signup(make_client(lichess_token=None))
     r = c.get("/api/explorer", params={"fen": "x"})
     assert r.status_code == 503 and r.json() == {"error": "no-token"}
 
@@ -194,18 +153,12 @@ def test_serves_the_spa_with_isolation_headers(make_client, tmp_path):
 
 def test_secrets_can_come_from_files(tmp_path, monkeypatch):
     from app.config import load_settings
-    from app.passwords import hash_password, verify_password
 
-    (tmp_path / "hash").write_text(hash_password("from a file") + "\n")
     (tmp_path / "token").write_text("lip_secret\n")
-    monkeypatch.delenv("APP_PASSWORD_HASH", raising=False)
     monkeypatch.delenv("LICHESS_TOKEN", raising=False)
-    monkeypatch.setenv("APP_PASSWORD_HASH_FILE", str(tmp_path / "hash"))
     monkeypatch.setenv("LICHESS_TOKEN_FILE", str(tmp_path / "token"))
     monkeypatch.setenv("DATA_DIR", str(tmp_path / "d"))
-    s = load_settings()
-    assert verify_password("from a file", s.password_hash)
-    assert s.lichess_token == "lip_secret"
+    assert load_settings().lichess_token == "lip_secret"
 
 
 # ------------------------------------------------------------------ trainer cards

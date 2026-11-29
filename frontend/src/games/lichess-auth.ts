@@ -1,7 +1,8 @@
 /**
  * "Log in with Lichess" (OAuth 2 with PKCE, no client secret, no scopes).
  * The token only identifies you to Lichess, which then serves your own games
- * at 60/s instead of 20/s. It is stored on this device only.
+ * at 60/s instead of 20/s. Without a server it is stored on this device only;
+ * with one it is handed to the server, which does the downloading.
  *
  * The short-lived handshake state (code verifier, state) must survive the
  * redirect to lichess.org and back, so it lives in sessionStorage.

@@ -4,6 +4,8 @@ import type { Storage } from './storage';
 import type { Course } from '../core/types';
 import type { Card } from '../core/srs';
 import type { Idea } from '../core/ideas';
+import type { GameAccount, GameRecord } from '../core/games';
+import { api, deviceCopy } from './server';
 
 export * from './storage';
 
@@ -12,10 +14,13 @@ const local = new LocalStorageAdapter();
 /** Syncs courses with the backend when there is one (phase 3); local-only otherwise. */
 export const sync = new SyncEngine(local);
 
+const UPLOAD_BATCH = 5000;
+
 /**
  * The app's Storage. Everything is stored on this device first; course
- * changes are also handed to the sync engine. Explorer cache, prefs, game
- * accounts and games stay on the device.
+ * changes are also handed to the sync engine. Explorer cache and prefs stay on
+ * the device. Game accounts and games live on the server when there is one
+ * (it downloads them), so changing them needs a connection.
  */
 class SyncingStorage implements Storage {
   listCourses = () => local.listCourses();
@@ -26,9 +31,6 @@ class SyncingStorage implements Storage {
   getExplorerCache = (k: string) => local.getExplorerCache(k);
   putExplorerCache: Storage['putExplorerCache'] = (e) => local.putExplorerCache(e);
   listAccounts = () => local.listAccounts();
-  putAccount: Storage['putAccount'] = (a) => local.putAccount(a);
-  deleteAccount = (id: string) => local.deleteAccount(id);
-  putGames: Storage['putGames'] = (g) => local.putGames(g);
   listGames: Storage['listGames'] = (c) => local.listGames(c);
   countGames = (id: string) => local.countGames(id);
   getCards = (courseId: string) => local.getCards(courseId);
@@ -47,7 +49,27 @@ class SyncingStorage implements Storage {
     sync.markIdeasDirty();
   }
 
-  setGameNote = (gameId: string, key: string, note: string) => local.setGameNote(gameId, key, note);
+  async putAccount(account: GameAccount): Promise<void> {
+    if (!sync.serverMode) return local.putAccount(account);
+    // The server keeps the account (and a Lichess login token); this device keeps a copy without the token.
+    await local.putAccount(deviceCopy(await api.putGameAccount(account)));
+  }
+
+  async deleteAccount(id: string): Promise<void> {
+    if (sync.serverMode) await api.deleteGameAccount(id);
+    await local.deleteAccount(id);
+  }
+
+  async putGames(games: GameRecord[]): Promise<void> {
+    if (sync.serverMode)
+      for (let i = 0; i < games.length; i += UPLOAD_BATCH) await api.uploadGames(games.slice(i, i + UPLOAD_BATCH));
+    await local.putGames(games);
+  }
+
+  async setGameNote(gameId: string, key: string, note: string): Promise<void> {
+    await sync.lock(`game-notes:${gameId}`, () => local.setGameNote(gameId, key, note));
+    sync.markGamesDirty();
+  }
 
   async putCards(courseId: string, cards: Card[]): Promise<void> {
     await sync.lock(`training:${courseId}`, () => local.putCards(courseId, cards));

@@ -259,9 +259,10 @@ Put all storage behind a `Storage` interface with two adapters: `LocalStorageAda
   - `GET /api/explorer?fen=&db=&ratings=&speeds=` → the proxy with queue and cache (5.1)
   - `GET/PUT /api/training/...`, `/api/games/...` in later phases
 - SQLite tables: `courses` (id, json, revision, updated_at) to start with. Normalise into position and edge tables only if needed.
-- **Auth**: single user. Either (a) a password login with an httpOnly session cookie, or (b) keep it private behind Tailscale and skip app-level auth. Make it configurable; default to (a).
+- **Auth**: user accounts (username + password, scrypt; httpOnly signed session cookie). Everything a user stores is theirs alone: courses, trainer cards, ideas, game accounts, games and game notes are keyed by user. Sign-up is open by default (`SIGNUP=closed` stops it; the first account is always allowed), and `python -m app.users` manages accounts on the server. A single-user database is upgraded and its data goes to the first account. On a device each user has their own IndexedDB database.
+- **Games on the server**: the server downloads Lichess and Chess.com games for every game account (one request at a time for all users, 60 s pause after HTTP 429, every `GAMES_SYNC_HOURS`), with the same rules and the same import normalisers as the browser (`backend/app/games.py` ↔ `core/games.ts`, shared vectors in `testdata/game-import-vectors.json`). Devices pull new games with a cursor (`GET /api/games?after=`), so nothing is downloaded twice. A Lichess login token is kept on the server. PGN games are uploaded to a PGN account; game notes sync per game (later edit wins).
 - Offline: the PWA caches the app shell and the last-opened courses in IndexedDB. Edits made offline queue up and sync when back online, with last-write-wins per position or edge and a visible "synced / pending" indicator.
-- Config via environment variables: `LICHESS_TOKEN`, `APP_PASSWORD_HASH`, `DATA_DIR`.
+- Config via environment variables: `LICHESS_TOKEN`, `DATA_DIR`, `SIGNUP`, `GAMES_SYNC_HOURS` (see docs/DEPLOY.md).
 - Provide `Dockerfile`, `docker-compose.yml`, and a `Caddyfile` example.
 
 ---
@@ -341,6 +342,7 @@ Decided:
 - 5 → Rendered board by default; an uploaded image is optional.
 - 7 → Opponent about 2200 Elo; explorer moves while the position has at least 20 games.
 - 3 → Password login by default (Tailscale-only mode configurable). Hosted on a home server/NAS with Docker.
+  Later (accounts): several users with their own data, open sign-up, the server downloads everyone's games and keeps a Lichess login token; hosted on a Raspberry Pi behind `tailscale serve`.
 - 4 → Training history is not included in exported course files.
 - 6 → Saved analyses are included in exports (the spec's default).
 

@@ -6,6 +6,7 @@
   import Dialog from '../components/Dialog.svelte';
   import { storage, sync, type CourseSummary } from '../storage';
   import SyncBadge from '../components/SyncBadge.svelte';
+  import AccountMenu from '../components/AccountMenu.svelte';
   import { duplicateCourse } from '../core/course';
   import { courseFileName, parseCourseFile, serializeCourse } from '../core/course-file';
   import { courseFromPgn, exportPgn } from '../core/pgn';
@@ -172,6 +173,7 @@
 
 <header class="lib-header">
   <h1>chessrep</h1>
+  <AccountMenu />
   <SyncBadge />
   <div class="actions">
     <button class="primary" onclick={() => (newOpen = true)} data-testid="new-course">New course</button>
