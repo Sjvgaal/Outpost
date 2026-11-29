@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { Chessground } from 'chessground';
+  import { renderResized, updateBounds } from 'chessground/render';
+  import { renderResized as renderAutoPiecesResized } from 'chessground/autoPieces';
   import type { Api } from 'chessground/api';
   import type { Config } from 'chessground/config';
   import type { DrawShape } from 'chessground/draw';
@@ -93,6 +95,7 @@
     if (!cg) {
       cg = Chessground(el, { ...cfg, drawable: { ...cfg.drawable, autoShapes: shapes } });
       applied = sig;
+      settle(); // it may have been created mid-animation
     } else if (sig !== applied) {
       cg.set(cfg);
       applied = sig;
@@ -109,25 +112,56 @@
   onDestroy(() => cg?.destroy());
 
   /**
-   * Redraw if the board was laid out at the wrong size: chessground sizes its
-   * container from the frame's on-screen size, transforms included, so a board
-   * created during a scale animation comes out too small. Only called when an
-   * animation ends, never mid-tap (a redraw rebuilds the board's DOM).
+   * chessground measures the board with getBoundingClientRect, transforms
+   * included, whenever its frame resizes. Rows resize *while* Svelte animates
+   * them (explorer stats arrive and the list reorders with a scaling `flip`),
+   * so a board could be measured mid-animation and keep a grid that is a few
+   * pixels too small or large: pieces visibly off their squares. So after any
+   * resize (and when an overlay finishes opening) wait until no animation runs
+   * on this board's ancestors, then fit it again. Fitting only moves the
+   * container, squares and pieces; it never rebuilds the board's DOM (that
+   * would swallow a tap in progress).
    */
-  function relayout() {
+  let settling = false;
+  function settle() {
+    if (settling || !el) return;
+    settling = true;
+    requestAnimationFrame(async () => {
+      for (let i = 0; i < 4 && el; i++) {
+        const host = el;
+        const running = document.getAnimations().filter((a) => {
+          const target = (a.effect as KeyframeEffect | null)?.target;
+          return a.playState !== 'finished' && target instanceof Element && target !== host && target.contains(host);
+        });
+        if (!running.length) break;
+        await Promise.race([
+          Promise.allSettled(running.map((a) => a.finished)),
+          new Promise((r) => setTimeout(r, 1500)),
+        ]);
+      }
+      settling = false;
+      fit();
+    });
+  }
+
+  function fit() {
     if (!cg) return;
-    const { wrap, container, board } = cg.state.dom.elements;
-    const frame = wrap.getBoundingClientRect().width;
-    const drawn = container.getBoundingClientRect().width;
-    const cached = cg.state.dom.bounds().width;
-    // chessground floors the container to a multiple of 8 device pixels.
-    if (Math.abs(frame - drawn) < 8 && Math.abs(cached - board.getBoundingClientRect().width) < 0.5) return;
-    cg.redrawAll();
+    const state = cg.state;
+    updateBounds(state);
+    renderResized(state);
+    if (state.dom.elements.autoPieces) renderAutoPiecesResized(state);
+    state.dom.redraw();
   }
 
   $effect(() => {
-    window.addEventListener(RELAYOUT_EVENT, relayout);
-    return () => window.removeEventListener(RELAYOUT_EVENT, relayout);
+    if (!el) return;
+    const ro = new ResizeObserver(() => settle());
+    ro.observe(el);
+    window.addEventListener(RELAYOUT_EVENT, settle);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener(RELAYOUT_EVENT, settle);
+    };
   });
 
   /**

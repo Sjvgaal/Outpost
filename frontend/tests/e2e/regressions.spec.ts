@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
 import type { Locator } from '@playwright/test';
-import { newCourse, play } from './helpers';
+import { newCourse, newMoveRow, play, row } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   page.on('dialog', (d) => void d.accept());
@@ -80,4 +80,48 @@ test('pieces sit on their squares when Analyse opens, and on the header board af
   expect(await shrink(page.getByTestId('anchor-board'))).toBeLessThan(8);
   expect(await pieceOffset(page.getByTestId('anchor-board'), 'piece.white.king', 'e1')).toBeLessThan(2);
   expect(await pieceOffset(page.getByTestId('anchor-board'), 'piece.black.king', 'e8')).toBeLessThan(2);
+});
+
+/** Largest distance (px) between any piece's centre and its square's centre, over every board on the page. */
+async function worstPieceOffset(page: import('@playwright/test').Page) {
+  return page.evaluate(() => {
+    let worst = 0;
+    for (const wrap of document.querySelectorAll('.cg-wrap')) {
+      const board = wrap.querySelector('cg-board');
+      if (!board) continue;
+      const b = board.getBoundingClientRect();
+      const s = b.width / 8;
+      const white = !wrap.classList.contains('orientation-black');
+      for (const p of board.querySelectorAll('piece')) {
+        const key = (p as HTMLElement & { cgKey?: string }).cgKey;
+        if (!key) continue;
+        const f = key.charCodeAt(0) - 97;
+        const r = Number(key[1]) - 1;
+        const col = white ? f : 7 - f;
+        const row = white ? 7 - r : r;
+        const pr = p.getBoundingClientRect();
+        const dx = pr.x + pr.width / 2 - (b.x + (col + 0.5) * s);
+        const dy = pr.y + pr.height / 2 - (b.y + (row + 0.5) * s);
+        worst = Math.max(worst, Math.hypot(dx, dy));
+      }
+    }
+    return worst;
+  });
+}
+
+test('a board resized during a scaling animation ends up aligned', async ({ page }) => {
+  // In the app this happens when explorer stats arrive: rows grow and reorder with a scaling
+  // `animate:flip`, and chessground re-measures the board mid-animation (pieces a few px off).
+  await newCourse(page, 'Resize', '1.d4');
+  await play(newMoveRow(page).getByTestId('row-board'), ['d7d5', 'g1f3']);
+  await newMoveRow(page).getByTestId('add-line').click();
+  const d5 = row(page, 'd5');
+  await expect(d5.locator('cg-board piece').first()).toBeAttached();
+  await d5.evaluate((el) => {
+    const wrap = el.closest('.row-wrap') as HTMLElement;
+    wrap.animate([{ transform: 'scale(0.8)' }, { transform: 'scale(1)' }], { duration: 600 });
+    requestAnimationFrame(() => (wrap.style.width = '90%')); // the board resizes mid-animation
+  });
+  await page.waitForTimeout(1200);
+  expect(await worstPieceOffset(page)).toBeLessThan(2);
 });
