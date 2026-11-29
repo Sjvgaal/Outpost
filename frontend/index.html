@@ -12,6 +12,14 @@
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="icon" type="image/png" href="/icons/icon-192.png" />
     <title>chessrep</title>
+    <script>
+      // Apply the saved light/dark mode and theme before the first paint (see src/lib/theme.ts).
+      try {
+        var a = JSON.parse(localStorage.getItem('chessrep.appearance') || '{}');
+        if (a.mode === 'light' || a.mode === 'dark') document.documentElement.dataset.mode = a.mode;
+        if (typeof a.theme === 'string') document.documentElement.dataset.theme = a.theme;
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="app"></div>

@@ -41,7 +41,7 @@ test('rows are sorted by explorer popularity, with gap rows for popular non-book
   // Book moves by popularity (d5 300 > f5 20), then gaps above 2% (Nf6, e6; c5 is ~1%).
   await expect.poll(sans).toEqual(['d5', 'f5', 'Nf6', 'e6']);
   await expect(row(page, 'Nf6').getByTestId('gap')).toBeVisible();
-  await expect(row(page, 'd5').getByTestId('row-stats')).toContainText('300 games · 32%');
+  await expect(row(page, 'd5').getByTestId('row-stats')).toContainText('Lichess · 32%');
   await expect(page.getByTestId('opening')).toContainText("A40 · Queen's Pawn Game");
 
   // A gap row does not advance, but its move can be added to the course.

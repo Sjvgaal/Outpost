@@ -41,7 +41,17 @@ export interface Prefs {
   gamesPeriod: GamesPeriod;
   gamesFrom: string;
   showMyGames: boolean;
+  /** Appearance: follow the system, or force light or dark. */
+  colorMode: ColorMode;
+  /** Colour theme (accent and board colours), see lib/theme.ts. */
+  theme: ThemeId;
+  /** Course page row layout: board | notes | side rail, or stats under the board. */
+  rowLayout: RowLayout;
 }
+
+export type ColorMode = 'system' | 'light' | 'dark';
+export type ThemeId = 'classic' | 'sage' | 'ocean' | 'clay';
+export type RowLayout = 'rail' | 'column';
 
 export const DEFAULT_PREFS: Prefs = {
   autoAdvance: true,
@@ -58,6 +68,9 @@ export const DEFAULT_PREFS: Prefs = {
   gamesPeriod: 'all',
   gamesFrom: '',
   showMyGames: true,
+  colorMode: 'system',
+  theme: 'classic',
+  rowLayout: 'rail',
 };
 
 export interface ExplorerCacheEntry {

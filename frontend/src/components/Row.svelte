@@ -2,7 +2,11 @@
   import type { Key } from 'chessground/types';
   import Board from './Board.svelte';
   import NoteEditor from './NoteEditor.svelte';
-  import TagChips from './TagChips.svelte';
+  import TagMenu from './TagMenu.svelte';
+  import StatBars from './StatBars.svelte';
+  import EvalBar from './EvalBar.svelte';
+  import Icon from './Icon.svelte';
+  import type { RowLayout } from '../storage';
   import type { CourseSession } from '../lib/course-session.svelte';
   import { arrow, boardState, uciFromBoard, uciSquares } from '../lib/board-state';
   import { toasts } from '../lib/toast.svelte';
@@ -24,7 +28,7 @@
   import { formatSanLine } from '../core/moves';
   import { isTransposition, type Edge } from '../core/types';
   import { isGap, type ExplorerData, type ExplorerMove } from '../core/explorer';
-  import { scorePct, type MoveTally } from '../core/games';
+  import type { MoveTally } from '../core/games';
   import EngineLines from './EngineLines.svelte';
   import { engine, type Analysis } from '../engine/manager.svelte';
   import { keyToFen } from '../core/fen-key';
@@ -41,6 +45,8 @@
     edge: Edge | null;
     orientation: 'white' | 'black';
     showArrows: boolean;
+    /** rail: board | notes | side rail. column: stats under the board. */
+    layout?: RowLayout;
     onadvance?: (edge: Edge) => void;
     ongohere?: (path: string[]) => void;
     /** Explorer stats for this row's move, and the anchor's explorer data. */
@@ -68,6 +74,7 @@
     mine,
     orientation,
     showArrows,
+    layout = 'rail',
     onadvance,
     ongohere,
     lineTo,
@@ -78,8 +85,6 @@
 
   /** A popular move that is not in the repertoire (gap finder). */
   const gap = $derived(!!edge && isGap(edge));
-  const share = $derived(stats && explorer && explorer.total ? stats.total / explorer.total : undefined);
-  const pct = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)}%` : '0%');
 
   /** This row's move is not stored from the anchor but leads into a covered position. */
   const isTp = $derived(!!edge && isTransposition(edge));
@@ -128,10 +133,6 @@
     return edge ? edgesFrom(session.course, edge.to).length : 0;
   });
   const isRepertoireMove = $derived(!!edge && !isTp && !gap && turnOfKey(anchorKey) === course.side);
-  const edgeTags = $derived.by(() => {
-    void session.rev;
-    return edge ? (session.course.positions[edge.to]?.tags ?? []) : [];
-  });
   const canAdd = $derived(fullLine.length > 0 && steps.some((s) => !s.bookEdge));
   const lineSans = $derived(steps.map((s) => s.played.san));
   const allSans = $derived.by(() => {
@@ -228,220 +229,343 @@
   const stop = (e: Event) => e.stopPropagation();
 </script>
 
+{#snippet boardSnip()}
+  <Board
+    fen={board.fen}
+    {orientation}
+    turnColor={board.turnColor}
+    dests={board.dests}
+    check={board.check}
+    lastMove={uciSquares(fullLine.at(-1))}
+    {shapes}
+    {onmove}
+    testid="row-board"
+  />
+{/snippet}
+
+{#snippet plies()}
+  <div class="line" data-testid="row-line">
+    {#if lineSans.length > (edge ? 1 : 0) || allSans.length}
+      {#each lineSans.slice(edge ? 1 : 0) as san, i (i)}
+        <button class="ply" class:current={i + 1 === cursor} onclick={() => jumpTo(i + 1)}>
+          {formatSanLine([san], anchorPly + (edge ? 1 : 0) + i)}
+        </button>
+      {/each}
+      {#each allSans as san, i (i)}
+        <button class="ply future" onclick={() => jumpTo(cursor + i + 1)}>{san}</button>
+      {/each}
+    {:else}
+      <span class="line-hint">{edge ? 'Play on the board' : 'Play a move'}</span>
+    {/if}
+  </div>
+{/snippet}
+
+{#snippet nav()}
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="nav" onclick={stop}>
+    <button class="icon nav-btn" onclick={undo} disabled={cursor === 0} aria-label="Undo move" title="Previous move">
+      <Icon name="prev" />
+    </button>
+    {#if layout === 'column'}{@render plies()}{/if}
+    <button
+      class="icon nav-btn"
+      onclick={redo}
+      disabled={cursor >= moves.length}
+      aria-label="Redo move"
+      title="Next move"
+    >
+      <Icon name="next" />
+    </button>
+    <button
+      class="icon nav-btn"
+      onclick={reset}
+      disabled={moves.length === 0}
+      aria-label="Reset row"
+      title="Reset to the row start"
+    >
+      <Icon name="reset" />
+    </button>
+    {#if layout === 'rail'}{@render plies()}{/if}
+  </div>
+{/snippet}
+
+{#snippet header()}
+  <div class="row-head">
+    {#if edge}
+      <button class="move" onclick={(e) => (stop(e), advance())} data-testid="row-header">
+        <span class="san">{moveLabel}</span>
+        {#if repliesCount}<span class="muted">{repliesCount} {repliesCount === 1 ? 'reply' : 'replies'}</span>{/if}
+        {#if !gap}<span class="go"><Icon name="go" size={16} /></span>{/if}
+      </button>
+    {:else}
+      <span class="move static"><span class="san">{moveLabel}</span></span>
+    {/if}
+    {#if trace.inBook && fullLine.length > 0}
+      <TagMenu
+        tags={positionData?.tags ?? []}
+        variant={layout === 'rail' ? 'dots' : 'icons'}
+        onchange={(tags) => session.mutate((c) => setPositionTags(c, curKey, tags))}
+      />
+    {/if}
+    <span class="spacer"></span>
+    {#if isRepertoireMove && edge}
+      {#if edge.main}
+        <span class="badge main" title="Main repertoire move">★ main</span>
+      {:else}
+        <button class="badge alt" onclick={(e) => (stop(e), makeMain())} title="Make this the main move">
+          ☆ make main
+        </button>
+      {/if}
+    {/if}
+    {#if isTp}
+      <span class="badge transposed" data-testid="transposition">transposition</span>
+    {/if}
+    {#if gap}
+      <span class="badge gap-badge" data-testid="gap">not in repertoire</span>
+    {/if}
+  </div>
+{/snippet}
+
+{#snippet notes()}
+  {#if savedAnalyses.length}
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+    <div class="chips-row" onclick={stop}>
+      {#each savedAnalyses as a (a.id)}
+        <button
+          class="badge analysis-chip"
+          onclick={() => onfocus?.({ kind: 'analyse', startFen: '', line: [], saved: a })}
+          data-testid="analysis-chip"
+        >
+          <Icon name="analyse" size={13} />
+          {a.title || 'analysis'}
+        </button>
+      {/each}
+    </div>
+  {/if}
+  {#if tpLine}
+    <p class="tp-line" data-testid="transposes-to">Same position as <strong>{tpLine}</strong></p>
+  {/if}
+
+  {#if fullLine.length === 0}
+    <p class="hint">Play a move on this board, then add it to the course.</p>
+  {:else if trace.inBook}
+    {#if trace.transposed && !(isTp && played.length === 0)}
+      <span class="badge transposed" data-testid="transposed">transposed</span>
+    {/if}
+    {#if lastEdge}
+      <NoteEditor
+        label="Move note"
+        placeholder="Why this move, or how to meet it…"
+        value={lastEdge.note}
+        onsave={(t) => session.mutate((c) => setEdgeNote(c, prevKey, lastEdge.uci, t))}
+        testid="move-note"
+      />
+    {/if}
+    <NoteEditor
+      label="Position note"
+      placeholder="Plans, ideas, typical structures…"
+      value={positionData?.note ?? ''}
+      onsave={(t) => session.mutate((c) => setPositionNote(c, curKey, t))}
+      testid="position-note"
+    />
+  {:else}
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+    <div class="oob" onclick={stop} data-testid="out-of-book">
+      <strong>{outOfBookAfter ? `Out of book after ${outOfBookAfter}` : 'Out of book'}</strong>
+      <div class="playon">
+        <button onclick={openAnalyse} data-testid="oob-analyse">Analyse</button>
+        <button onclick={openPlay} data-testid="oob-play">Play vs computer</button>
+        <a class="button" href={lichessAnalysisUrl(curKey)} target="_blank" rel="noopener">
+          Open in Lichess <Icon name="external" size={14} />
+        </a>
+      </div>
+    </div>
+    {#if positionData?.note}
+      <NoteEditor label="Last book position" value={positionData.note} readonly dimmed />
+    {/if}
+  {/if}
+{/snippet}
+
+{#snippet engineSnip()}
+  {#if analyse}
+    <EngineLines
+      {analysis}
+      {fen}
+      maxMoves={layout === 'rail' ? 6 : 8}
+      loading={engine.status === 'loading'}
+      engineName={engine.flavor}
+      onplay={playLine}
+      showBar={false}
+      plain
+    />
+  {/if}
+{/snippet}
+
+{#snippet statsSnip()}
+  <StatBars
+    {stats}
+    anchorTotal={explorer?.total}
+    db={explorer?.db}
+    {mine}
+    labels={layout === 'rail' ? 'side' : 'above'}
+  />
+{/snippet}
+
+{#snippet analyseButtons()}
+  <button onclick={openAnalyse} data-testid="row-analyse"><Icon name="analyse" size={15} /> Analyse</button>
+  <button onclick={openPlay} data-testid="row-play"><Icon name="play" size={13} /> Play</button>
+{/snippet}
+
+{#snippet deleteButton()}
+  {#if edge && !isTp && !gap}
+    <button class="danger delete" onclick={remove} aria-label="Delete move" title="Delete this move from the course">
+      <Icon name="trash" size={16} />{#if layout === 'column'}<span aria-hidden="true">Delete</span>{/if}
+    </button>
+  {/if}
+{/snippet}
+
+{#snippet goButton()}
+  <button onclick={goHere} disabled={!trace.inBook || fullLine.length === 0} data-testid="go-here">Go here</button>
+{/snippet}
+
+{#snippet addButton()}
+  <button class="primary add" onclick={addToCourse} disabled={!canAdd} data-testid="add-line">
+    <Icon name="plus" size={15} /> Add line to course
+  </button>
+{/snippet}
+
 <article
   onpointerupcapture={() => onactivate?.()}
-  class="row"
+  class="row layout-{layout}"
   class:scratch={!edge}
   class:gap
   data-testid={edge ? 'row' : 'new-move-row'}
   data-san={edge?.san}
   data-key={curKey}
+  data-layout={layout}
 >
-  <div class="board-col">
-    <Board
-      fen={board.fen}
-      {orientation}
-      turnColor={board.turnColor}
-      dests={board.dests}
-      check={board.check}
-      lastMove={uciSquares(fullLine.at(-1))}
-      {shapes}
-      {onmove}
-      testid="row-board"
-    />
-  </div>
-
-  <!-- Tapping the notes area (not the board) advances. -->
-  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div class="notes-col" onclick={(e) => !(e.target as Element).closest('a') && advance()}>
-    <div class="row-head">
-      {#if edge}
-        <button class="move" onclick={(e) => (stop(e), advance())} data-testid="row-header">
-          <span class="san">{moveLabel}</span>
-          {#if repliesCount}<span class="muted">{repliesCount} {repliesCount === 1 ? 'reply' : 'replies'}</span>{/if}
-          {#if !gap}<span class="go" aria-hidden="true">→</span>{/if}
-        </button>
-        {#if isRepertoireMove}
-          {#if edge.main}
-            <span class="badge main" title="Main repertoire move">★ main</span>
-          {:else}
-            <button class="badge alt" onclick={(e) => (stop(e), makeMain())} title="Make this the main move">
-              ☆ make main
-            </button>
-          {/if}
-        {/if}
-        {#if isTp}
-          <span class="badge transposed" data-testid="transposition">transposition</span>
-        {/if}
-        {#if gap}
-          <span class="badge gap-badge" data-testid="gap">not in repertoire</span>
-        {/if}
-        {#each edgeTags as t (t)}<span class="badge tag">{t}</span>{/each}
-      {:else}
-        <span class="move static"><span class="san">{moveLabel}</span></span>
-      {/if}
+  {#if layout === 'rail'}
+    <div class="board-col">
+      {@render boardSnip()}
+      {@render nav()}
     </div>
-    {#if savedAnalyses.length}
-      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-      <div class="chips-row" onclick={stop}>
-        {#each savedAnalyses as a (a.id)}
-          <button
-            class="badge analysis-chip"
-            onclick={() => onfocus?.({ kind: 'analyse', startFen: '', line: [], saved: a })}
-            data-testid="analysis-chip"
-          >
-            📈 {a.title || 'analysis'}
-          </button>
-        {/each}
-      </div>
-    {/if}
-    {#if stats && explorer}
-      <div class="stats" data-testid="row-stats">
-        <span>
-          {stats.total.toLocaleString()} games{share !== undefined ? ` · ${pct(stats.total, explorer.total)}` : ''}
-        </span>
-        <span
-          class="wdl"
-          aria-label="White {pct(stats.white, stats.total)}, draws {pct(stats.draws, stats.total)}, Black {pct(
-            stats.black,
-            stats.total,
-          )}"
-        >
-          <span class="w" style:flex-grow={stats.white}>
-            {stats.white / stats.total > 0.12 ? pct(stats.white, stats.total) : ''}
-          </span>
-          <span class="d" style:flex-grow={stats.draws}>
-            {stats.draws / stats.total > 0.12 ? pct(stats.draws, stats.total) : ''}
-          </span>
-          <span class="b" style:flex-grow={stats.black}>
-            {stats.black / stats.total > 0.12 ? pct(stats.black, stats.total) : ''}
-          </span>
-        </span>
-        <span class="db">{explorer.db === 'masters' ? 'Masters' : 'Lichess'}</span>
-      </div>
-    {/if}
-    {#if mine}
-      <div class="stats mine" data-testid="row-mine">
-        <span>You: <strong>{mine.games}</strong> game{mine.games === 1 ? '' : 's'} · {scorePct(mine)}%</span>
-        <span class="wdl" aria-label="Your wins {mine.win}, draws {mine.draw}, losses {mine.loss}">
-          <span class="win" style:flex-grow={mine.win}>{mine.win || ''}</span>
-          <span class="d" style:flex-grow={mine.draw}>{mine.draw || ''}</span>
-          <span class="loss" style:flex-grow={mine.loss}>{mine.loss || ''}</span>
-        </span>
-        <span class="db">your games</span>
-      </div>
-    {/if}
-    {#if tpLine}
-      <p class="tp-line" data-testid="transposes-to">Same position as <strong>{tpLine}</strong></p>
-    {/if}
 
-    {#if lineSans.length > (edge ? 1 : 0) || allSans.length}
-      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-      <div class="line" onclick={stop} data-testid="row-line">
-        {#each lineSans.slice(edge ? 1 : 0) as san, i (i)}
-          <button class="ply" onclick={() => jumpTo(i + 1)}>
-            {formatSanLine([san], anchorPly + (edge ? 1 : 0) + i)}
-          </button>
-        {/each}
-        {#each allSans as san, i (i)}
-          <button class="ply future" onclick={() => jumpTo(cursor + i + 1)}>{san}</button>
-        {/each}
-      </div>
-    {/if}
-
-    {#if fullLine.length === 0}
-      <p class="hint">Play a move on this board, then add it to the course.</p>
-    {:else if trace.inBook}
-      {#if trace.transposed && !(isTp && played.length === 0)}
-        <span class="badge transposed" data-testid="transposed">transposed</span>
-      {/if}
-      {#if lastEdge}
-        <NoteEditor
-          label="Move note"
-          placeholder="Why this move, or how to meet it…"
-          value={lastEdge.note}
-          onsave={(t) => session.mutate((c) => setEdgeNote(c, prevKey, lastEdge.uci, t))}
-          testid="move-note"
-        />
-      {/if}
-      <NoteEditor
-        label="Position note"
-        placeholder="Plans, ideas, typical structures…"
-        value={positionData?.note ?? ''}
-        onsave={(t) => session.mutate((c) => setPositionNote(c, curKey, t))}
-        testid="position-note"
-      />
-      <TagChips
-        tags={positionData?.tags ?? []}
-        onchange={(tags) => session.mutate((c) => setPositionTags(c, curKey, tags))}
-      />
-    {:else}
-      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-      <div class="oob" onclick={stop} data-testid="out-of-book">
-        <strong>{outOfBookAfter ? `Out of book after ${outOfBookAfter}` : 'Out of book'}</strong>
-        <div class="playon">
-          <button onclick={openAnalyse} data-testid="oob-analyse">Analyse</button>
-          <button onclick={openPlay} data-testid="oob-play">Play vs computer</button>
-          <a class="button" href={lichessAnalysisUrl(curKey)} target="_blank" rel="noopener">Open in Lichess ↗</a>
-        </div>
-      </div>
-      {#if positionData?.note}
-        <NoteEditor label="Last book position" value={positionData.note} readonly dimmed />
-      {/if}
-    {/if}
-
-    {#if analyse}
-      <EngineLines
-        {analysis}
-        {fen}
-        loading={engine.status === 'loading'}
-        engineName={engine.flavor}
-        onplay={playLine}
-      />
-    {/if}
+    <!-- Tapping the notes area (not the board) advances. -->
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+    <div class="notes-col" onclick={(e) => !(e.target as Element).closest('a') && advance()}>
+      {@render header()}
+      {@render notes()}
+    </div>
 
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-    <div class="toolbar" onclick={stop}>
-      <button class="icon" onclick={undo} disabled={cursor === 0} aria-label="Undo move" title="Undo">↶</button>
-      <button class="icon" onclick={redo} disabled={cursor >= moves.length} aria-label="Redo move" title="Redo">
-        ↷
-      </button>
-      <button
-        class="icon"
-        onclick={reset}
-        disabled={moves.length === 0}
-        aria-label="Reset row"
-        title="Reset to the row start"
-      >
-        ⟲
-      </button>
-      <button onclick={addToCourse} disabled={!canAdd} data-testid="add-line">Add line to course</button>
-      <button onclick={goHere} disabled={!trace.inBook || fullLine.length === 0} data-testid="go-here">Go here</button>
-      <button onclick={openAnalyse} data-testid="row-analyse">Analyse</button>
-      <button onclick={openPlay} data-testid="row-play">Play</button>
-      {#if edge && !isTp && !gap}
-        <button class="danger icon" onclick={remove} aria-label="Delete move" title="Delete move">🗑</button>
-      {/if}
+    <div class="rail" onclick={stop}>
+      {@render engineSnip()}
+      {@render statsSnip()}
+      <div class="rail-actions">
+        <div class="pair">{@render analyseButtons()}</div>
+        {@render addButton()}
+        <div class="pair">
+          {@render goButton()}
+          {@render deleteButton()}
+        </div>
+      </div>
     </div>
-  </div>
+  {:else}
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+    <div class="board-col" onclick={stop}>
+      <div class="board-line">
+        {#if analyse}<EvalBar {analysis} {fen} {orientation} />{/if}
+        <div class="board-box">{@render boardSnip()}</div>
+      </div>
+      {@render nav()}
+      {@render engineSnip()}
+      {@render statsSnip()}
+    </div>
+
+    <!-- Tapping the notes area (not the board) advances. -->
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+    <div class="notes-col" onclick={(e) => !(e.target as Element).closest('a') && advance()}>
+      {@render header()}
+      {@render notes()}
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+      <div class="actions" onclick={stop}>
+        {@render analyseButtons()}
+        <span class="spacer"></span>
+        {@render deleteButton()}
+        {@render goButton()}
+        {@render addButton()}
+      </div>
+    </div>
+  {/if}
 </article>
 
 <style>
+  /*
+   * Two layouts (prefs.rowLayout):
+   *  - rail:   board + move navigation | notes | side rail (engine, result bars, actions)
+   *  - column: board column (eval bar, navigation, engine, result bars) | notes + actions
+   */
   .row {
     display: grid;
-    grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
-    gap: 1rem;
-    padding: 0.9rem;
+    gap: 1.5rem;
+    padding: 1.25rem;
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: 14px;
   }
-  .row.scratch {
-    border-style: dashed;
+  .layout-rail {
+    grid-template-columns: minmax(260px, 300px) minmax(0, 1fr) 15.5rem;
+    grid-template-areas: 'board notes rail';
+  }
+  .layout-column {
+    grid-template-columns: minmax(270px, 350px) minmax(0, 1fr);
+    grid-template-areas: 'board notes';
+    gap: 2rem;
+  }
+  .board-col {
+    grid-area: board;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    min-width: 0;
+  }
+  .notes-col {
+    grid-area: notes;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+    cursor: pointer;
+  }
+  .rail {
+    grid-area: rail;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    min-width: 0;
+    padding-left: 1.25rem;
+    border-left: 1px solid var(--border);
+    cursor: default;
+  }
+  /* Narrower screens (iPad portrait): the rail moves under the notes. */
+  @media (max-width: 1000px) {
+    .layout-rail {
+      grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+      grid-template-areas: 'board notes' 'board rail';
+      row-gap: 1rem;
+    }
+    .rail {
+      padding: 1rem 0 0;
+      border-left: 0;
+      border-top: 1px solid var(--border);
+    }
   }
   @media (max-width: 700px) {
-    .row {
+    .row.layout-rail,
+    .row.layout-column {
       grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: 'board' 'notes' 'rail';
+      gap: 1rem;
     }
     .board-col {
       max-width: 420px;
@@ -449,16 +573,90 @@
       margin: 0 auto;
     }
   }
-  .notes-col {
-    display: flex;
-    flex-direction: column;
-    gap: 0.6rem;
-    min-width: 0;
-    cursor: pointer;
+
+  .row.scratch {
+    border-style: dashed;
   }
   .row.scratch .notes-col {
     cursor: default;
   }
+  .row.gap {
+    background: color-mix(in srgb, var(--card) 55%, var(--bg));
+    border-style: dashed;
+    border-color: var(--border-strong);
+  }
+  .row.gap .notes-col {
+    cursor: default;
+  }
+  .row.gap .board-col,
+  .row.gap .notes-col {
+    opacity: 0.75;
+    transition: opacity 0.2s;
+  }
+  .row.gap:focus-within :is(.board-col, .notes-col),
+  .row.gap:hover :is(.board-col, .notes-col) {
+    opacity: 1;
+  }
+
+  /* ---- board column ---- */
+  .board-line {
+    display: flex;
+    gap: 6px;
+  }
+  .board-box {
+    flex: 1;
+    min-width: 0;
+  }
+  .nav {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    cursor: default;
+  }
+  .nav-btn {
+    border: 0;
+    background: var(--subtle);
+    border-radius: 10px;
+  }
+  .line {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.15rem;
+    padding: 0 0.3rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .layout-column .line {
+    justify-content: center;
+    align-self: stretch;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--subtle) 50%, transparent);
+  }
+  .line-hint {
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .ply {
+    font-size: 0.85rem;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    border-radius: 6px;
+    padding: 0.15rem 0.4rem;
+    min-height: 32px;
+  }
+  .ply.current {
+    background: var(--subtle);
+    color: var(--fg);
+    font-weight: 650;
+  }
+  .ply.future {
+    opacity: 0.5;
+  }
+
+  /* ---- header ---- */
   .row-head {
     display: flex;
     align-items: center;
@@ -468,7 +666,7 @@
   .move {
     display: flex;
     justify-content: flex-start;
-    align-items: baseline;
+    align-items: center;
     gap: 0.6rem;
     font: inherit;
     background: none;
@@ -477,31 +675,35 @@
     padding: 0.25rem 0;
     min-height: 44px;
     cursor: pointer;
-    flex: 1;
     text-align: left;
   }
   .move.static {
     cursor: default;
-    align-items: center;
   }
   .san {
-    font-size: 1.35rem;
+    font-size: 1.4rem;
     font-weight: 650;
+    letter-spacing: -0.01em;
   }
   .row.scratch .san {
     font-size: 1rem;
     color: var(--muted);
   }
   .go {
-    margin-left: auto;
-    font-size: 1.3rem;
-    color: var(--accent);
+    display: inline-flex;
+    color: var(--muted);
+  }
+  .spacer {
+    flex: 1;
   }
   .muted {
     color: var(--muted);
     font-size: 0.85rem;
   }
   .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
     font-size: 0.75rem;
     padding: 0.15rem 0.55rem;
     border-radius: 999px;
@@ -510,20 +712,26 @@
     background: none;
     font-family: inherit;
   }
-  .badge.main {
-    color: #b7791f;
-    border-color: #b7791f;
-  }
   button.badge {
     min-height: 32px;
     cursor: pointer;
   }
+  .badge.main {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
   .badge.transposed {
     align-self: flex-start;
-    background: #6b46c1;
-    border-color: #6b46c1;
-    color: white;
+    background: var(--transposition);
+    border-color: var(--transposition);
+    color: var(--card);
   }
+  .gap-badge {
+    border-style: dashed;
+    border-color: var(--border-strong);
+  }
+
+  /* ---- notes ---- */
   .chips-row {
     display: flex;
     gap: 0.35rem;
@@ -531,103 +739,22 @@
     cursor: default;
   }
   .analysis-chip {
-    border-color: #2b6cb0;
-    color: #2b6cb0;
-  }
-  .row.gap {
-    opacity: 0.62;
-    transition: opacity 0.2s;
-  }
-  .row.gap:focus-within,
-  .row.gap:hover {
-    opacity: 1;
-  }
-  .row.gap .notes-col {
-    cursor: default;
-  }
-  .gap-badge {
-    border-style: dashed;
-  }
-  .stats {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    font-size: 0.8rem;
-    color: var(--muted);
-    margin-top: -0.3rem;
-  }
-  .wdl {
-    display: flex;
-    flex: 1;
-    max-width: 16rem;
-    height: 1.1rem;
-    border-radius: 4px;
-    overflow: hidden;
-    border: 1px solid var(--border);
-    font-size: 0.7rem;
-    line-height: 1.1rem;
-  }
-  .wdl > span {
-    flex-basis: 0;
-    text-align: center;
-    overflow: hidden;
-  }
-  .wdl .win {
-    background: #48bb78;
-    color: #fff;
-  }
-  .wdl .loss {
-    background: #e05252;
-    color: #fff;
-  }
-  .wdl .w {
-    background: #f4f4f4;
-    color: #333;
-  }
-  .wdl .d {
-    background: #a0a4a8;
-    color: #fff;
-  }
-  .wdl .b {
-    background: #33363a;
-    color: #eee;
-  }
-  .db {
-    font-size: 0.75rem;
+    border-color: var(--tag-review);
+    color: var(--tag-review);
   }
   .tp-line {
     margin: -0.3rem 0 0;
     font-size: 0.85rem;
     color: var(--muted);
   }
-  .line {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.15rem;
-    cursor: default;
-  }
-  .ply {
-    font: inherit;
-    font-size: 0.9rem;
-    border: none;
-    background: var(--bg);
-    color: var(--fg);
-    border-radius: 6px;
-    padding: 0.2rem 0.45rem;
-    min-height: 32px;
-    cursor: pointer;
-  }
-  .ply.future {
-    opacity: 0.45;
-  }
   .hint {
     color: var(--muted);
     margin: 0;
   }
   .oob {
-    background: color-mix(in srgb, #d69e2e 15%, transparent);
-    border: 1px solid color-mix(in srgb, #d69e2e 50%, transparent);
-    border-radius: 8px;
+    background: color-mix(in srgb, var(--warn) 15%, transparent);
+    border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent);
+    border-radius: 10px;
     padding: 0.6rem 0.75rem;
     cursor: default;
     display: flex;
@@ -639,15 +766,47 @@
     gap: 0.4rem;
     flex-wrap: wrap;
   }
-  .toolbar {
+
+  /* ---- actions ---- */
+  .rail-actions {
     display: flex;
-    gap: 0.35rem;
-    flex-wrap: wrap;
+    flex-direction: column;
+    gap: 0.4rem;
     margin-top: auto;
-    padding-top: 0.4rem;
+  }
+  .pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+  .pair:has(> :only-child) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rail .delete {
+    border-color: transparent;
+    background: transparent;
+  }
+  @media (max-width: 1000px) {
+    .rail-actions {
+      flex-direction: row;
+      flex-wrap: wrap;
+    }
+    .pair {
+      display: flex;
+    }
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: auto;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--border);
     cursor: default;
   }
-  .danger {
-    margin-left: auto;
+  .actions .delete {
+    border-color: transparent;
+    background: transparent;
   }
 </style>

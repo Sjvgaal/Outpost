@@ -204,7 +204,8 @@
     inset: 0;
   }
   .placeholder {
-    background: repeating-conic-gradient(#b58863 0 25%, #f0d9b5 0 50%) 0 0 / 25% 25%;
+    background: repeating-conic-gradient(var(--board-dark, #b58863) 0 25%, var(--board-light, #f0d9b5) 0 50%) 0 0 / 25%
+      25%;
     opacity: 0.35;
     border-radius: 4px;
   }

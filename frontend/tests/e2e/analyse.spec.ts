@@ -42,7 +42,7 @@ test('Analyse from an out-of-book row: engine lines, add line, save and reopen f
   await row(page, 'd5').getByTestId('row-header').click();
   await expect(page.getByTestId('breadcrumb')).toContainText('2. c4');
   await expect(row(page, 'e5')).toBeVisible();
-  await page.getByRole('button', { name: /📈/ }).first().click();
+  await page.getByTestId('anchor-analysis-chip').first().click();
   await expect(page.getByTestId('focus-view').getByTestId('analyse-board')).toHaveAttribute(
     'data-fen',
     'rnbqkbnr/ppp2ppp/8/3pP3/2P5/8/PP2PPPP/RNBQKBNR b KQkq - 0 3',

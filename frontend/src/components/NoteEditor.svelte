@@ -130,19 +130,29 @@
     font-size: 0.75rem;
     color: var(--muted);
   }
+  /* Notes are the main reading text of a row: comfortable size, line height and measure. */
+  .md {
+    font-size: 0.95rem;
+    line-height: 1.6;
+    max-width: 70ch;
+    text-wrap: pretty;
+  }
   .md :global(p) {
     margin: 0 0 0.5rem;
+  }
+  .md :global(:is(p, ul, ol):last-child) {
+    margin-bottom: 0;
   }
   .md :global(:is(h1, h2, h3, h4)) {
     font-size: 1rem;
     margin: 0.25rem 0;
   }
-  .md :global(ul),
   .md :global(a.wikilink) {
-    color: #2b6cb0;
+    color: var(--link);
     text-decoration: none;
     border-bottom: 1px dashed currentColor;
   }
+  .md :global(ul),
   .md :global(ol) {
     margin: 0 0 0.5rem;
     padding-left: 1.25rem;

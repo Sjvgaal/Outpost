@@ -14,8 +14,19 @@
     engineName?: string;
     onplay?: (ucis: string[]) => void;
     showBar?: boolean;
+    /** Without the box (inside a row's side rail or board column). */
+    plain?: boolean;
   }
-  let { analysis, fen, maxMoves = 8, loading = false, engineName = '', onplay, showBar = true }: Props = $props();
+  let {
+    analysis,
+    fen,
+    maxMoves = 8,
+    loading = false,
+    engineName = '',
+    onplay,
+    showBar = true,
+    plain = false,
+  }: Props = $props();
 
   const current = $derived(analysis && analysis.fen === fen ? analysis : undefined);
 
@@ -40,7 +51,7 @@
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="engine" onclick={(e) => e.stopPropagation()} data-testid="engine-lines">
+<div class="engine" class:plain onclick={(e) => e.stopPropagation()} data-testid="engine-lines">
   {#if showBar}
     <div class="bar" title="Evaluation" aria-hidden="true">
       <div class="white" style:width="{share * 100}%"></div>
@@ -88,23 +99,35 @@
     background: var(--bg);
     cursor: default;
   }
+  .engine.plain {
+    border: 0;
+    padding: 0;
+    background: none;
+  }
+  .plain .line {
+    padding-left: 0;
+  }
   .bar {
     height: 8px;
     border-radius: 4px;
-    background: #33363a;
+    background: var(--wdl-black);
     overflow: hidden;
   }
   .white {
     height: 100%;
-    background: #f4f4f4;
+    background: var(--wdl-white);
     transition: width 0.3s ease;
   }
   .meta {
     display: flex;
-    gap: 0.6rem;
+    flex-wrap: wrap;
+    gap: 0 0.6rem;
     align-items: baseline;
     font-size: 0.8rem;
     color: var(--muted);
+  }
+  .meta > * {
+    white-space: nowrap;
   }
   .score {
     font-size: 1rem;

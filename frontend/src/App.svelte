@@ -12,8 +12,20 @@
   import Toasts from './components/Toasts.svelte';
   import { router } from './lib/router.svelte';
   import { prefs } from './lib/prefs.svelte';
+  import { applyAppearance } from './lib/theme';
 
   void prefs.load();
+
+  // Light/dark mode and colour theme; re-applied when the system switches (for theme-color).
+  $effect(() => {
+    const { colorMode, theme } = prefs.value;
+    applyAppearance(colorMode, theme);
+    if (colorMode !== 'system') return;
+    const mq = matchMedia('(prefers-color-scheme: dark)');
+    const onchange = () => applyAppearance(colorMode, theme);
+    mq.addEventListener('change', onchange);
+    return () => mq.removeEventListener('change', onchange);
+  });
   // Find the backend (if any) and start syncing.
   void sync.start();
   // Returning from "Log in with Lichess"?

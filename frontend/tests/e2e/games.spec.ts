@@ -110,9 +110,9 @@ test('download games from Lichess and Chess.com and compare them with the repert
   // The course page shows your results per move, and 2...c5 as a move you met but did not prepare.
   await page.getByTestId('deviations-opponent').getByRole('link', { name: 'Open' }).first().click();
   await expect(page.getByTestId('breadcrumb')).toContainText('2. Nf3');
-  await expect(row(page, 'Nf6').getByTestId('row-mine')).toContainText('You: 1 game · 100%');
+  await expect(row(page, 'Nf6').getByTestId('row-mine')).toContainText('You · 1');
   await expect(row(page, 'c5').getByTestId('gap')).toBeVisible();
-  await expect(row(page, 'c5').getByTestId('row-mine')).toContainText('You: 2 games · 50%');
+  await expect(row(page, 'c5').getByTestId('row-mine')).toContainText('You · 2');
   await expect(page.getByTestId('anchor-mine')).toContainText('Your games here: 3');
 });
 
