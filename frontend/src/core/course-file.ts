@@ -1,5 +1,5 @@
 /**
- * `.chessrep.json` course files (SPEC §4.2): human-readable and stable in git
+ * `.outpost.json` course files (SPEC §4.2): human-readable and stable in git
  * diffs (object keys sorted, edges sorted by book order, 2-space indent).
  */
 import { positionFromKey, positionKey } from './fen-key';
@@ -7,7 +7,7 @@ import { moveFromUci, playLegal } from './moves';
 import { DEFAULT_COURSE_SETTINGS, rootLine } from './course';
 import type { Analysis, Course, Edge, PositionData } from './types';
 
-export const COURSE_FILE_EXTENSION = '.chessrep.json';
+export const COURSE_FILE_EXTENSION = '.outpost.json';
 
 export class CourseFileError extends Error {
   constructor(message: string) {
@@ -73,7 +73,7 @@ export function parseCourseFile(text: string): Course {
   } catch (e) {
     fail(`Not valid JSON: ${(e as Error).message}`);
   }
-  if (!isObj(raw) || raw.format !== 'chessrep') fail('Not a chessrep course file');
+  if (!isObj(raw) || raw.format !== 'chessrep') fail('Not an Outpost course file');
   if (raw.version !== 1) fail(`Unsupported course file version: ${String(raw.version)}`);
   if (!isStr(raw.id) || !raw.id) fail('Missing id');
   if (!isStr(raw.title)) fail('Missing title');

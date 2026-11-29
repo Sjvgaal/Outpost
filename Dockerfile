@@ -1,4 +1,4 @@
-# chessrep: one image with the built frontend and the FastAPI backend.
+# Outpost: one image with the built frontend and the FastAPI backend.
 #   docker compose up -d   (see docs/DEPLOY.md)
 
 # ---- frontend build
@@ -19,8 +19,8 @@ COPY backend/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/app ./app
 COPY --from=web /src/frontend/dist ./static
-RUN useradd --system --uid 10001 chessrep && mkdir -p /data && chown chessrep /data
-USER chessrep
+RUN useradd --system --uid 10001 outpost && mkdir -p /data && chown outpost /data
+USER outpost
 VOLUME /data
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"

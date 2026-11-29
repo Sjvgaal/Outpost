@@ -5,7 +5,7 @@
     python -m app.users reset-password NAME # asks for a new one; logs NAME out everywhere
     python -m app.users delete NAME         # removes NAME and all of their data
 
-Uses DATA_DIR like the server. In Docker: docker compose exec chessrep python -m app.users list
+Uses DATA_DIR like the server. In Docker: docker compose exec outpost python -m app.users list
 """
 
 from __future__ import annotations

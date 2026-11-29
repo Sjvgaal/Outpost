@@ -62,7 +62,7 @@
       <button onclick={() => act('cover')}>Change cover…</button>
       {#if course.cover}<button onclick={() => act('cover-reset')}>Use board as cover</button>{/if}
       <button onclick={() => act('duplicate')}>Duplicate</button>
-      <button onclick={() => act('export')} data-testid="export-course">Export (.chessrep.json)</button>
+      <button onclick={() => act('export')} data-testid="export-course">Export (.outpost.json)</button>
       <button onclick={() => act('export-pgn')}>Export PGN</button>
       <button class="danger" onclick={() => act('delete')}>Delete…</button>
     </div>

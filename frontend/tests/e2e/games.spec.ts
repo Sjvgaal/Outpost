@@ -136,7 +136,7 @@ test('log in with Lichess (PKCE) for faster downloads', async ({ page, baseURL }
     const ok =
       body.get('code') === 'code-1' &&
       createHash('sha256').update(verifier).digest('base64url') === challenge &&
-      body.get('client_id') === 'chessrep';
+      body.get('client_id') === 'outpost';
     return r.fulfill(
       ok
         ? { json: { token_type: 'Bearer', access_token: 'tok-123', expires_in: 31536000 } }

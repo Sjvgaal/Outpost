@@ -2,7 +2,7 @@
 #   With Tailscale:      docker compose up -d                 (then: tailscale serve, see DEPLOY.md)
 #   With your own domain: docker compose --profile caddy up -d
 services:
-  chessrep:
+  outpost:
     build: .
     restart: unless-stopped
     environment:
@@ -28,7 +28,7 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
-    depends_on: [chessrep]
+    depends_on: [outpost]
 
 secrets:
   lichess_token:

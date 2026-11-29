@@ -9,7 +9,7 @@
  */
 import { base64url, pkcePair } from '../core/sha256';
 
-const CLIENT_ID = 'chessrep';
+const CLIENT_ID = 'outpost';
 const HANDSHAKE_KEY = 'chessrep.lichess-oauth';
 
 const random = (n: number) => crypto.getRandomValues(new Uint8Array(n));

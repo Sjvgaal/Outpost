@@ -1,4 +1,4 @@
-# Running chessrep on a Raspberry Pi (or another home server)
+# Running Outpost on a Raspberry Pi (or another home server)
 
 One Docker image serves the app and its API. Everything people store lives in one SQLite
 file in `./data`: user accounts, courses, trainer progress, idea notes, game accounts,
@@ -32,7 +32,7 @@ sudo tailscale up
 ## 2. Get the code and the secrets
 
 ```sh
-git clone <your repo> chessrep && cd chessrep
+git clone <your repo> outpost && cd outpost
 mkdir -p data secrets
 
 # Lichess token for the opening explorer (https://lichess.org/account/oauth/token, no scopes).
@@ -66,10 +66,10 @@ file next to `docker-compose.yml`, or in the `environment:` section) and run
 `docker compose up -d`. Accounts can also be managed on the Pi:
 
 ```sh
-docker compose exec chessrep python -m app.users list
-docker compose exec chessrep python -m app.users add NAME              # asks for a password
-docker compose exec chessrep python -m app.users reset-password NAME   # forgot the password
-docker compose exec chessrep python -m app.users delete NAME           # and all of their data
+docker compose exec outpost python -m app.users list
+docker compose exec outpost python -m app.users add NAME              # asks for a password
+docker compose exec outpost python -m app.users reset-password NAME   # forgot the password
+docker compose exec outpost python -m app.users delete NAME           # and all of their data
 ```
 
 Changing your password in the app (your name in the top bar → Change password) logs your
@@ -93,10 +93,10 @@ three times faster; that login token is stored on the Pi, never sent back to dev
 
 Browsers keep data per web address, so courses made at `http://localhost:5173` (the dev
 server) are not on the Pi by themselves. In the old app, use each course's ⋯ menu →
-**Export (.chessrep.json)**, then **Import course** on the Pi. Re-import PGN game files the
+**Export (.outpost.json)**, then **Import course** on the Pi. Re-import PGN game files the
 same way; Lichess and Chess.com accounts you just add again.
 
-A database from an earlier single-password version of chessrep is upgraded automatically: its
+A database from an earlier single-password version (then called chessrep) is upgraded automatically: its
 courses, trainer progress and ideas go to the **first account created**.
 
 ## Updating
@@ -115,7 +115,7 @@ sudo apt install -y sqlite3
 sqlite3 data/chessrep.sqlite3 ".backup data/backup-$(date +%F).sqlite3"
 ```
 
-Copy backups off the Pi now and then: SD cards do fail. Course exports (`.chessrep.json`)
+Copy backups off the Pi now and then: SD cards do fail. Course exports (`.outpost.json`)
 are a good second backup.
 
 ## Without Tailscale: your own domain

@@ -5,7 +5,7 @@
  * (`Board.svelte`); call this when an animation that did not resize a board
  * ends (an opening overlay, the crossfade into the header) to re-fit them all.
  */
-export const RELAYOUT_EVENT = 'chessrep:relayout';
+export const RELAYOUT_EVENT = 'outpost:relayout';
 
 export function relayoutBoards(): void {
   window.dispatchEvent(new Event(RELAYOUT_EVENT));

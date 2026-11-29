@@ -57,7 +57,7 @@ describe('course file', () => {
 
   it('rejects files that are not courses', () => {
     expect(() => parseCourseFile('nope')).toThrow(CourseFileError);
-    expect(() => parseCourseFile('{"format":"other"}')).toThrow(/Not a chessrep/);
+    expect(() => parseCourseFile('{"format":"other"}')).toThrow(/Not an Outpost/);
     expect(() => parseCourseFile(JSON.stringify({ ...sample(), version: 2 }))).toThrow(/version/);
   });
 
@@ -80,6 +80,6 @@ describe('course file', () => {
   });
 
   it('makes a file name from the title', () => {
-    expect(courseFileName(sample())).toBe('1-d4-repertoire.chessrep.json');
+    expect(courseFileName(sample())).toBe('1-d4-repertoire.outpost.json');
   });
 });

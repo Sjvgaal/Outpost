@@ -23,9 +23,9 @@ import httpx
 from .db import Database
 from .games import from_chesscom, from_lichess, iso_ms
 
-log = logging.getLogger("chessrep.games")
+log = logging.getLogger("outpost.games")
 
-USER_AGENT = "chessrep/1.0 (self-hosted opening repertoire app)"
+USER_AGENT = "outpost/1.0 (self-hosted opening repertoire app)"
 BATCH = 200
 LICHESS_PERF = "ultraBullet,bullet,blitz,rapid,classical,correspondence"
 

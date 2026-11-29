@@ -1,9 +1,9 @@
 /**
  * Convert an unzipped chess-book EPUB (New in Chess / Calibre layout) that you
- * own into a .chessrep.json course for personal use.
+ * own into a .outpost.json course for personal use.
  *
  *   unzip book.epub -d /tmp/book
- *   npx tsx scripts/epub-to-course.ts /tmp/book out.chessrep.json --title "Book" --side white --root "1.d4"
+ *   npx tsx scripts/epub-to-course.ts /tmp/book out.outpost.json --title "Book" --side white --root "1.d4"
  *
  * Layout this understands (one HTML file per chapter):
  *   p.chap       chapter title
@@ -33,7 +33,7 @@ import type { Course, Side } from '../src/core/types';
 const [dir, out, ...rest] = process.argv.slice(2);
 if (!dir || !out) {
   console.error(
-    'usage: epub-to-course <unzipped-epub-dir> <out.chessrep.json> [--title T] [--side white|black] [--root "1.d4"]',
+    'usage: epub-to-course <unzipped-epub-dir> <out.outpost.json> [--title T] [--side white|black] [--root "1.d4"]',
   );
   process.exit(1);
 }

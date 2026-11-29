@@ -67,7 +67,7 @@
   }
 
   async function importCourse() {
-    const file = await pickFile('.json,.chessrep.json,application/json');
+    const file = await pickFile('.json,.outpost.json,.chessrep.json,application/json');
     if (!file) return;
     try {
       let course = parseCourseFile(await file.text());
@@ -130,7 +130,7 @@
       case 'export-pgn':
         await withCourse(s.id, (c) =>
           downloadText(
-            courseFileName(c).replace(/\.chessrep\.json$/, '.pgn'),
+            courseFileName(c).replace(/\.outpost\.json$/, '.pgn'),
             exportPgn(c),
             'application/vnd.chess-pgn',
           ),
@@ -173,7 +173,7 @@
 </script>
 
 <header class="lib-header">
-  <h1>chessrep</h1>
+  <h1>Outpost</h1>
   <AccountMenu />
   <SyncBadge />
   <div class="actions">

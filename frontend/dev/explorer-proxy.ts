@@ -56,7 +56,7 @@ export function explorerProxy(token: string | undefined): Plugin {
   }
 
   return {
-    name: 'chessrep-explorer-proxy',
+    name: 'outpost-explorer-proxy',
     configureServer(server) {
       server.middlewares.use('/api/explorer', (req, res) => {
         const q = new URL(req.url ?? '', 'http://x').searchParams;

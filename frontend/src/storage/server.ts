@@ -1,4 +1,4 @@
-/** Client for the chessrep backend (phase 3). Only the storage layer and the sync engine use it. */
+/** Client for the Outpost backend (phase 3). Only the storage layer and the sync engine use it. */
 import type { Course } from '../core/types';
 import type { SyncOp } from '../core/sync-ops';
 import type { Card } from '../core/srs';
@@ -27,7 +27,7 @@ export interface User {
   username: string;
 }
 
-/** What /api/health says: a chessrep server, nothing (plain `npm run dev`), or no answer at all. */
+/** What /api/health says: an Outpost server, nothing (plain `npm run dev`), or no answer at all. */
 export type Health =
   { kind: 'server'; signup: boolean; explorer: boolean } | { kind: 'none' } | { kind: 'unreachable' };
 
@@ -86,7 +86,7 @@ export const api = {
     }
     if (!res.ok) return { kind: 'none' };
     const body = (await res.json().catch(() => ({}))) as { app?: string; signup?: boolean; explorer?: boolean };
-    return body.app === 'chessrep'
+    return body.app === 'outpost'
       ? { kind: 'server', signup: !!body.signup, explorer: !!body.explorer }
       : { kind: 'none' };
   },

@@ -233,7 +233,7 @@
     addTreeLine(tree, tree.root, [...line, ...ucis]);
     const opp = `Stockfish ~${elo}`;
     const pgn = toPgn(tree, {
-      Event: 'chessrep: Play vs computer',
+      Event: 'Outpost: Play vs computer',
       White: userSide === 'white' ? 'Me' : opp,
       Black: userSide === 'black' ? 'Me' : opp,
       Result: end?.result ?? '*',

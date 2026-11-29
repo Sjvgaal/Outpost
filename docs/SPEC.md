@@ -1,6 +1,6 @@
 # Chess Repertoire App — Product & Technical Spec
 
-Working name: **chessrep** (rename freely).
+Name: **Outpost** (called chessrep until the rename; stored identifiers such as the `format` id keep that name).
 Owner: Sjoerd. To be built with Claude Code.
 
 ---
@@ -36,7 +36,7 @@ Out of scope: any tool that scrapes or exports Chessable / Chess.com courses. Th
 ### 3.1 Course library (home)
 
 - A responsive grid of **course tiles**. A tile shows: a cover (the default is a rendered board of the course's root position; the user can upload an image instead), the title, the side (White/Black), the number of positions, and when it was last studied.
-- Buttons: **New course**, **Import course** (`.chessrep.json`), **Import PGN as new course**.
+- Buttons: **New course**, **Import course** (`.outpost.json`; older `.chessrep.json` exports too), **Import PGN as new course**.
 - Tile menu: rename, change cover, duplicate, export, delete (with confirmation).
 - The New course dialog asks for the title, the side, and the root line (e.g. `1.d4`, or empty for the start position). The root line can be typed as SAN or played on a board.
 
@@ -148,7 +148,7 @@ key(position) = first four FEN fields: placement, side to move, castling rights,
   - `1.e4` gives en passant `-`.
   - A case where en passant is genuinely legal keeps the square.
 
-### 4.2 Course file (`.chessrep.json`)
+### 4.2 Course file (`.outpost.json`)
 
 A human-readable file that is stable when diffed in git (sorted keys, 2-space indent).
 
@@ -313,7 +313,7 @@ LICENSE
 - Create a 1.d4 course and add lines by playing on the row boards. Notes persist after a reload.
 - A position reached by transposition shows the same notes, with a "transposed" badge.
 - Advancing and going back animate smoothly. Rows reorder with FLIP.
-- Exporting and re-importing `.chessrep.json` gives an identical course.
+- Exporting and re-importing `.outpost.json` gives an identical course.
 
 **Phase 2**
 - Rows are sorted by explorer popularity, and gap rows appear dimmed.

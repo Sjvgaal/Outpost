@@ -1,8 +1,9 @@
-# CLAUDE.md — chessrep
+# CLAUDE.md — Outpost
 
 A self-hosted chess opening-repertoire web app (PWA) for desktop and iPad. **Read `docs/SPEC.md` before any feature work**; it is the source of truth for the UI, the data model and the build phases.
 
 ## Core ideas you must not break
+- The app is called **Outpost** (it was chessrep). Stored identifiers keep the old name so no data is lost: the course `format` id `"chessrep"`, IndexedDB names (`chessrep`, `chessrep-user-<id>`), localStorage keys (`chessrep.*`), the `chessrep_session` cookie and `chessrep.sqlite3`. Never rename those without a migration. Course files export as `.outpost.json`; old `.chessrep.json` files still import.
 - Notes and tags are keyed by the **normalised FEN key**: the first four FEN fields, with the en passant square only when a legal en passant capture exists. Transpositions must share notes. All key logic lives in `frontend/src/core/fen-key.ts` and is unit-tested.
 - A course is a **graph** of positions and moves, not a tree.
 - Transpositions are found, not stored: `transpositionMoves` offers every legal move from the anchor that lands in a book position as a row (badge "transposition"), with that position's notes. `resolvePath` follows such moves, so the URL and breadcrumb keep the user's own move order. Never materialise these as edges automatically; "Add line to course" stores one when the user wants to.
@@ -39,10 +40,10 @@ All frontend commands run in `frontend/`:
 - Frontend against the backend: `BACKEND_URL=http://localhost:8000 npm run dev` (all `/api` goes to the backend; sync on)
 - `npm run test:e2e` also runs the `server-*` projects: it builds the app and starts the backend on port 8765 with a fresh `backend/.e2e-data`; every test signs up its own users (`tests/e2e/server/server-helpers.ts`)
 - Deployment: `Dockerfile`, `docker-compose.yml` (Caddy only with `--profile caddy`), `Caddyfile.example`, `docs/DEPLOY.md` (Raspberry Pi + `tailscale serve`, or own domain)
-- `npx tsx scripts/epub-to-course.ts <unzipped-epub> <out.chessrep.json> --title T --side white --root "1.d4"` — convert a chess book the user owns (New in Chess/Calibre EPUB layout) into a course. Output goes to the git-ignored `/courses/`; books (`*.epub`) and courses made from them are never committed.
+- `npx tsx scripts/epub-to-course.ts <unzipped-epub> <out.outpost.json> --title T --side white --root "1.d4"` — convert a chess book the user owns (New in Chess/Calibre EPUB layout) into a course. Output goes to the git-ignored `/courses/`; books (`*.epub`) and courses made from them are never committed.
 
 ## Sync (phase 3)
-- Local-first: `storage` writes IndexedDB first; `storage/sync.svelte.ts` pushes `diffCourse(base, local)` as fine-grained ops and adopts the server's merged course. Without a backend (`/api/health` not answering as chessrep) it stays in `local` mode.
+- Local-first: `storage` writes IndexedDB first; `storage/sync.svelte.ts` pushes `diffCourse(base, local)` as fine-grained ops and adopts the server's merged course. Without a backend (`/api/health` not answering as `outpost`) it stays in `local` mode.
 - Last-write-wins per meta field, position, edge (fromKey+uci) and analysis, stamped with the course's edit time. `core/sync-ops.ts` and `backend/app/sync_ops.py` must stay identical in behaviour: both are tested against `testdata/sync-vectors.json`. Change one, change both, and add a vector.
 - All writes of one course go through `sync.lock(id)`; the open page saves with `saveCourse` (snapshot taken inside the lock) and `CourseSession.receive` replays unsaved edits on top of newer versions. Never write a course to IndexedDB outside this path.
 - The sync badge must turn "pending" synchronously on any edit or delete (`markDirty` / `beginChange`), or users (and tests) see "Synced" before anything was sent. A cycle ends on "Synced" only if nothing is left unsent (`hasUnsent`: courses, deletions, ideas, trainer cards, game notes), since edits can land while it runs.
@@ -69,7 +70,7 @@ All frontend commands run in `frontend/`:
 - Without a server (local mode) the browser downloads, as below. Accounts and games live in IndexedDB (`accounts`, `games` stores, DB version 2). Several accounts per site are allowed.
 - The import normalisers exist twice: `core/games.ts` (`fromLichess`, `fromChesscom`) and `backend/app/games.py`. Both are tested against `testdata/game-import-vectors.json` (invented players only); change one, change both. Chess.com sometimes cannot serve one month (their error): skip it, report it, retry next sync.
 - Downloads from a server need a descriptive User-Agent: Lichess answers 404 to `python-httpx`.
-- Lichess: NDJSON export streamed oldest-first from `lichessSince`, so syncs resume. Optional "Log in with Lichess" (OAuth PKCE, client id `chessrep`, no scopes) raises the rate from 20 to 60 games/s; the user token stays on the device. PKCE uses the pure-JS SHA-256 in `core/sha256.ts` because `crypto.subtle` is missing on plain-HTTP LAN.
+- Lichess: NDJSON export streamed oldest-first from `lichessSince`, so syncs resume. Optional "Log in with Lichess" (OAuth PKCE, client id `outpost`, no scopes) raises the rate from 20 to 60 games/s; the user token stays on the device. PKCE uses the pure-JS SHA-256 in `core/sha256.ts` because `crypto.subtle` is missing on plain-HTTP LAN.
 - Chess.com: public monthly archives; finished months are fetched once (`chesscomDone`), the current month every sync.
 - `core/games.ts` is the pure part: import normalisers, `analyseGames` (where each game left the book and who left it; results per position and move) and `groupDepartures`. A move into any book position counts as in book (transpositions), consistent with the graph.
 - E2E tests mock lichess.org and api.chess.com; never commit real players' games as fixtures.
@@ -85,7 +86,7 @@ All frontend commands run in `frontend/`:
 - `moves.ts` — UCI/SAN helpers; course files store castling as standard UCI (`e1g1`), chessops uses `e1h1` internally
 - `types.ts` — course data model (SPEC §4.2)
 - `course.ts` — graph ops (add/delete/prune, main move, `traceLine` for notes following a row board)
-- `course-file.ts` — `.chessrep.json` serialise/validate
+- `course-file.ts` — `.outpost.json` serialise/validate (older `.chessrep.json` exports still import)
 - `pgn.ts` — PGN export/import. Move notes are written as `{[%move] …}`, tags as `[%tags a,b]`, position tag `critical` as `$5`
 
 ## Gotchas found while building

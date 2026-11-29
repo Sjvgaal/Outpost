@@ -46,7 +46,7 @@
 
 <main class="login">
   <form onsubmit={submit} data-testid="login-form">
-    <h1>chessrep</h1>
+    <h1>Outpost</h1>
     <p class="muted">
       {creating
         ? 'Create your account. Your courses, games and notes are kept on this server, apart from everyone else’s.'

@@ -1,4 +1,4 @@
-"""chessrep API (SPEC §7) and static frontend.
+"""Outpost API (SPEC §7) and static frontend.
 
 Run:  uvicorn app.main:create_app --factory   (configure with DATA_DIR, SIGNUP, LICHESS_TOKEN, STATIC_DIR, ...)
 """
@@ -123,7 +123,7 @@ def create_app(
     background_downloads: bool = True,
 ) -> FastAPI:
     settings = settings or load_settings()
-    app = FastAPI(title="chessrep", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="outpost", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
     app.state.secret = settings.session_secret()
     db = Database(settings.db_path)
@@ -171,7 +171,7 @@ def create_app(
 
     @app.get("/api/health")
     def health() -> dict[str, Any]:
-        return {"app": "chessrep", "signup": signup_open(), "explorer": bool(settings.lichess_token)}
+        return {"app": "outpost", "signup": signup_open(), "explorer": bool(settings.lichess_token)}
 
     @app.get("/api/me")
     def me(request: Request) -> dict[str, Any]:

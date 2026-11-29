@@ -52,7 +52,7 @@ def test_lichess_download_resumes_from_the_newest_game(client, sites):
     assert listed["gameCount"] == 2 and listed["lichessSince"] == 2000 and listed["status"]["message"] == "Up to date"
     assert [g["id"] for g in all_games(client)] == ["lichess:g1", "lichess:g2"]
     req = sites.calls[-1]
-    assert req.headers["user-agent"].startswith("chessrep/") and "since" not in req.url.params
+    assert req.headers["user-agent"].startswith("outpost/") and "since" not in req.url.params
 
     sites.routes[LICHESS_PATH] = ndjson([li_game("g3", 3000)])
     client.post("/api/game-accounts/a1/sync")

@@ -1,1 +1,1 @@
-"""chessrep backend: FastAPI + SQLite (SPEC §7)."""
+"""Outpost backend: FastAPI + SQLite (SPEC §7)."""

@@ -25,8 +25,8 @@ export default defineConfig(({ mode }) => {
         registerType: 'autoUpdate',
         includeAssets: ['icons/apple-touch-icon.png'],
         manifest: {
-          name: 'chessrep',
-          short_name: 'chessrep',
+          name: 'Outpost',
+          short_name: 'Outpost',
           description: 'Opening repertoire with playable boards and notes',
           start_url: '/',
           scope: '/',

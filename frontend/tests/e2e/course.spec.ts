@@ -75,7 +75,7 @@ test('a transposition shows the same notes with a "transposed" badge', async ({ 
   await expect(scratch.getByTestId('out-of-book')).toContainText('Out of book after');
 });
 
-test('export and re-import a .chessrep.json gives an identical course', async ({ page }) => {
+test('export and re-import a .outpost.json gives an identical course', async ({ page }) => {
   await newCourse(page, 'Roundtrip', '1.e4', 'black');
   await play(newMoveRow(page).getByTestId('row-board'), ['c7c5', 'g1f3', 'd7d6'], 'black');
   await newMoveRow(page).getByTestId('add-line').click();
@@ -93,7 +93,7 @@ test('export and re-import a .chessrep.json gives an identical course', async ({
     return { name: d.suggestedFilename(), text: await fs.readFile(path!, 'utf8') };
   };
   const first = await exportOnce();
-  expect(first.name).toBe('roundtrip.chessrep.json');
+  expect(first.name).toBe('roundtrip.outpost.json');
 
   await page.getByTestId('tile-menu').click();
   await page.getByRole('button', { name: 'Delete…' }).click();

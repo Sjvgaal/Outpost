@@ -28,7 +28,7 @@ def note_op(key, note, ts):
 
 def test_health_is_public(make_client):
     c = make_client()
-    assert c.get("/api/health").json() == {"app": "chessrep", "signup": True, "explorer": True}
+    assert c.get("/api/health").json() == {"app": "outpost", "signup": True, "explorer": True}
 
 
 def test_api_needs_login(make_client):
@@ -135,11 +135,11 @@ def test_explorer_does_not_cache_errors(client, fake_lichess):
 def test_serves_the_spa_with_isolation_headers(make_client, tmp_path):
     dist = tmp_path / "dist"
     (dist / "assets").mkdir(parents=True)
-    (dist / "index.html").write_text("<!doctype html><title>chessrep</title>")
+    (dist / "index.html").write_text("<!doctype html><title>Outpost</title>")
     (dist / "assets" / "app-123.js").write_text("console.log(1)")
     c = make_client(static_dir=dist)
     index = c.get("/")
-    assert "chessrep" in index.text
+    assert "Outpost" in index.text
     assert index.headers["cross-origin-opener-policy"] == "same-origin"
     assert index.headers["cross-origin-embedder-policy"] == "require-corp"
     assert index.headers["cache-control"] == "no-cache"
@@ -148,7 +148,7 @@ def test_serves_the_spa_with_isolation_headers(make_client, tmp_path):
     assert c.get("/some/deep/link").text == index.text  # SPA fallback
     assert c.get("/../../etc/passwd").text == index.text  # no path traversal
     assert c.get("/api/unknown").status_code == 404
-    assert json.loads(c.get("/api/health").text)["app"] == "chessrep"
+    assert json.loads(c.get("/api/health").text)["app"] == "outpost"
 
 
 def test_secrets_can_come_from_files(tmp_path, monkeypatch):
