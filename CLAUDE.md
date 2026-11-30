@@ -39,7 +39,7 @@ All frontend commands run in `frontend/`:
 - Backend (in `backend/`): `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt -r requirements-dev.txt`, then `DATA_DIR=./data .venv/bin/uvicorn app.main:create_app --factory --reload` (create an account in the app; `python -m app.users` manages accounts); tests `.venv/bin/pytest`, lint `.venv/bin/ruff check app tests && .venv/bin/ruff format --check app tests`
 - Frontend against the backend: `BACKEND_URL=http://localhost:8000 npm run dev` (all `/api` goes to the backend; sync on)
 - `npm run test:e2e` also runs the `server-*` projects: it builds the app and starts the backend on port 8765 with a fresh `backend/.e2e-data`; every test signs up its own users (`tests/e2e/server/server-helpers.ts`)
-- Deployment: `Dockerfile`, `docker-compose.yml` (Caddy only with `--profile caddy`), `Caddyfile.example`, `docs/DEPLOY.md` (Raspberry Pi + `tailscale serve`, or own domain)
+- Deployment: `Dockerfile`, `docker-compose.yml` (Caddy only with `--profile caddy`), `Caddyfile.example`, `docs/DEPLOY.md` (Raspberry Pi + `tailscale serve`, or own domain); `docs/MANUAL.md` is the user/operator manual (running, accounts, backups, app tour), `README.md` the overview: keep them in step when commands or settings change
 - `npx tsx scripts/epub-to-course.ts <unzipped-epub> <out.outpost.json> --title T --side white --root "1.d4"` — convert a chess book the user owns (New in Chess/Calibre EPUB layout) into a course. Output goes to the git-ignored `/courses/`; books (`*.epub`) and courses made from them are never committed.
 
 ## Sync (phase 3)
