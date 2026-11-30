@@ -48,8 +48,8 @@ export async function completeLichessLogin(): Promise<LoginResult | undefined> {
     state: string;
   } | null;
   sessionStorage.removeItem(HANDSHAKE_KEY);
-  // Drop ?code=… from the address bar and land on the games page.
-  history.replaceState(null, '', `${location.pathname}#/games`);
+  // Drop ?code=… from the address bar and land on your game accounts.
+  history.replaceState(null, '', `${location.pathname}#/settings/accounts`);
   if (error) return { error: q.get('error_description') ?? `Lichess login cancelled (${error})` };
   if (!saved || saved.state !== q.get('state'))
     return { error: 'The Lichess login could not be verified. Please try again.' };

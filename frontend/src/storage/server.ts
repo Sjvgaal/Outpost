@@ -42,6 +42,13 @@ export interface ServerProgress {
 
 export type ServerGameAccount = GameAccount & { status?: ServerProgress };
 
+/** A game removed on the server (sent so devices that synced it drop it too). */
+export interface GameTombstone {
+  id: string;
+  deleted: true;
+}
+export const isTombstone = (g: GameRecord | GameTombstone): g is GameTombstone => 'deleted' in g && g.deleted;
+
 /** The account as this device keeps it: without the server's download state. */
 export function deviceCopy(a: ServerGameAccount): GameAccount {
   const copy = { ...a };
@@ -117,12 +124,19 @@ export const api = {
       addedAt: a.addedAt,
       since: a.since ?? null,
       token: a.token ?? null,
+      otb: a.site === 'pgn' ? !!a.otb : null,
+      scout: a.scout ?? null,
     }),
   deleteGameAccount: (id: string) => call<void>('DELETE', `/api/game-accounts/${enc(id)}`),
   syncGameAccount: (id: string) => call<ServerGameAccount>('POST', `/api/game-accounts/${enc(id)}/sync`),
   cancelGameAccount: (id: string) => call<ServerGameAccount>('POST', `/api/game-accounts/${enc(id)}/cancel`),
+  /** Games after a cursor; a removed game comes back as a tombstone. */
   games: (after: number) =>
-    call<{ games: GameRecord[]; next: number; more: boolean }>('GET', `/api/games?after=${after}&limit=2000`),
+    call<{ games: (GameRecord | GameTombstone)[]; next: number; more: boolean }>(
+      'GET',
+      `/api/games?after=${after}&limit=2000`,
+    ),
+  deleteGame: (id: string) => call<void>('DELETE', `/api/games/${enc(id)}`),
   uploadGames: (games: GameRecord[]) => call<{ added: number }>('POST', '/api/games', { games }),
   gameNotes: () => call<ServerGameNotes[]>('GET', '/api/game-notes'),
   putGameNotes: (e: ServerGameNotes) =>

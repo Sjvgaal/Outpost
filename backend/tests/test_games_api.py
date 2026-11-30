@@ -224,6 +224,54 @@ def test_pgn_games_upload_and_account_removal(client):
     assert all_games(client) == [] and client.get("/api/game-notes").json() == []
 
 
+def test_otb_flag_on_pgn_accounts(client):
+    assert add(client, "p1", site="pgn", username="Me", otb=True)["otb"] is True
+    # It can be switched later; other sites ignore it.
+    assert add(client, "p1", site="pgn", username="Me", otb=False)["otb"] is False
+    assert "otb" not in add(client, "l1", otb=True)
+
+
+def test_scouted_accounts_download_like_your_own(client, sites):
+    sites.routes[LICHESS_PATH] = ndjson([li_game("g1", 1000)])
+    acc = add(client, "s1", username="alice_test", scout=True, since=500)
+    assert acc["scout"] is True and acc["since"] == 500
+    drain(client)
+    assert [g["accountId"] for g in all_games(client)] == ["s1"]
+    # The flag is set when adding; later updates (e.g. a sync) keep it.
+    assert add(client, "s1", username="alice_test")["scout"] is True
+    assert "scout" not in add(client, "p1", site="pgn", username="Me", scout=True)
+
+
+def test_removing_one_pgn_game_leaves_a_tombstone_for_other_devices(client):
+    add(client, "p1", site="pgn", username="Me")
+    add(client, "l1")
+    client.post("/api/games", json={"games": [pgn_game("pgn:1"), pgn_game("pgn:2")]})
+    cursor = client.get("/api/games", params={"after": 0}).json()["next"]
+
+    assert client.delete("/api/games/pgn:1").status_code == 204
+    assert client.delete("/api/games/pgn:1").status_code == 404  # already gone
+    assert client.delete("/api/games/nope").status_code == 404
+    # A device that already had both games learns that one was removed.
+    assert client.get("/api/games", params={"after": cursor}).json()["games"] == [{"id": "pgn:1", "deleted": True}]
+    accounts = {a["id"]: a for a in client.get("/api/game-accounts").json()}
+    assert accounts["p1"]["gameCount"] == 1
+
+    # Importing it again brings it back.
+    assert client.post("/api/games", json={"games": [pgn_game("pgn:1")]}).json() == {"added": 1}
+    assert sorted(g["id"] for g in all_games(client)) == ["pgn:1", "pgn:2"]
+
+
+def test_removing_games_is_per_user_and_only_for_pgn_games(make_client, sites):
+    sites.routes[LICHESS_PATH] = ndjson([li_game("g1", 1000)])
+    alice, bob = signup(make_client()), signup(make_client(), "bob")
+    add(alice, "p1", site="pgn", username="Me")
+    alice.post("/api/games", json={"games": [pgn_game("pgn:1")]})
+    assert bob.delete("/api/games/pgn:1").status_code == 404
+    add(alice)
+    drain(alice)
+    assert alice.delete("/api/games/lichess:g1").status_code == 400
+
+
 def test_game_notes_later_edit_wins(client):
     put = lambda notes, at: client.put("/api/game-notes/g1", json={"notes": notes, "updatedAt": at}).json()
     assert put({"K": "new"}, "2026-01-02T00:00:00Z")["notes"] == {"K": "new"}

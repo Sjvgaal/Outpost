@@ -7,6 +7,7 @@
     plus: '<path d="M5 12h14M12 5v14"/>',
     trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>',
     go: '<path d="M5 12h14M12 5l7 7-7 7"/>',
+    up: '<path d="m18 15-6-6-6 6"/>',
     tag: '<path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r="1.2"/>',
     star: '<path fill="currentColor" d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>',
     critical: '<path d="M12 3v11"/><circle cx="12" cy="19.5" r="1.3" fill="currentColor"/>',

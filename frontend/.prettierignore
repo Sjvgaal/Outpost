@@ -4,3 +4,4 @@ package-lock.json
 public/stockfish
 test-results
 playwright-report
+src/core/openings-data.json

@@ -59,6 +59,7 @@ Out of scope: any tool that scrapes or exports Chessable / Chess.com courses. Th
 - **Right: notes pane**
   - The **move note** on the edge `(anchor → move)`: why this move is played or how to meet it.
   - The **position note** on the resulting position: plans, ideas and typical structures.
+  - The **story** of the line: the position notes of the earlier positions along the whole line (root → anchor → moves on this row's board) sit above the position note, in order. The box opens on the current position note; scrolling up (or tapping "N earlier notes in this line") reads the earlier ones. They don't make the row taller. The move note is not part of the story.
   - **Tags** as chips: `main line`, `critical`, `sideline`, `trap`, `review`, plus custom tags.
   - Explorer stats: games, W/D/L bar, and the database used.
   - Engine line when this row is active (phase 2).
@@ -123,6 +124,17 @@ When a row leaves the book (or at any time, from the row toolbar or the anchor b
 - Game viewer: one board with a move list, per-move notes, and engine analysis.
 - **Repertoire check**: for a chosen course, mark the move where the game left the book, and say whether the user deviated or the opponent did. Link to the course page at that position.
 - Notes on game positions use the same normalised-FEN mechanism, but are stored per game. They are kept separate from course notes. Offer "copy this note into the course".
+- Accounts are managed in **Settings → Game accounts** (§3.7), not on this page. The page, top to bottom: filters (Online / OTB / All, speeds and "rated only" for online games, period), **how you score** (as White, as Black, overall: score, W/D/L, average opponent, performance rating), **your openings**, the repertoire check, **over the board** (events), and the list of all games (opening filter from the openings table).
+- **Opening names**: by position from the Lichess opening list (CC0, bundled), deepest named position wins; family = name before ":", variation = first part after it. After 1.d4 and quiet first moves the family is **Black's setup** (KID, Grünfeld, Benoni, QGD, Slav, Semi-Slav, Nimzo, Bogo, QID, Dutch, QGA, …) whatever White's move order (book names there follow White's order and are vague, e.g. "Indian Defense" in Keep-it-simple 1.d4 lines); the variation is the book variation when the book agrees with the setup, else White's system (London, Catalan, fianchetto, Torre, Colle, main lines with c4).
+- **Over-the-board games**: PGN accounts flagged `otb`. PGN import has "These are over-the-board games" (on by default); games can be entered by hand (moves played or typed, opponent, ratings, result, event, round, date), stored as the same record a PGN import of that game would give. Events group OTB games with score and performance rating. One imported or entered game can be removed (the server keeps a tombstone so other devices drop it too).
+
+### 3.8 Opening tree
+- `#/tree/me/<color>/<path>`, `#/tree/course/<id>/<path>` (path from the course root), `#/tree/player/<accountId>/<color>/<path>`; `#/tree` opens the last one (pref `treeLast`). Entry points: library ("Opening tree"), course page ("Tree", at the current anchor), My games.
+- One board plus a move table per position; positions are matched by key (transpositions count together). Your games and scouted players: games, share, W/D/L, score, last played, from the player's side. Course: course moves (main, book, transposition) with your results and Lichess share, then moves from your games and explorer moves ≥ 5 % (top 5) that the course lacks; the position note and a link into the course.
+- Scouted players: Lichess/Chess.com accounts with `scout: true`, downloaded like your own (by the server when there is one; default since 12 months ago), never part of your own games or stats, listed in Settings → Game accounts.
+
+### 3.7 Settings
+- One page, `#/settings` (sections: appearance, course page, engine and play, game accounts, your account / data), reachable from the library (⚙), the account menu and the course page's ☰ menu ("All settings…"). The course page's ☰ menu keeps quick toggles and the per-course explorer database.
 
 ### 3.6 Idea notes (phase 6)
 - Standalone Markdown notes such as "Minority attack" or "IQP plans".

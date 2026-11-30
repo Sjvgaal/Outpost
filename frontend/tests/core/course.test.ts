@@ -21,6 +21,7 @@ import {
   autoAdvanceEdge,
   lichessAnalysisUrl,
   transpositionMoves,
+  lineNotes,
 } from '../../src/core/course';
 import { isTransposition, parseSanLine, positionFromKey } from '../../src/core';
 import { addSan, keyAfterSan } from './helpers';
@@ -182,6 +183,32 @@ describe('deleteEdge', () => {
     addSan(c, 'd5');
     deleteEdge(c, rootKey(c), 'g8f6');
     expect(mainEdge(c, rootKey(c))).toMatchObject({ san: 'd5', main: true });
+  });
+});
+
+describe('lineNotes (the story above a position note)', () => {
+  it('lists the notes along a line in order, skipping empty notes, repeats and the shown position', () => {
+    const c = d4Course();
+    addSan(c, 'Nf6 c4 e6 Nc3');
+    const root = rootKey(c);
+    const k = (line: string) => keyAfterSan(root, line);
+    setPositionNote(c, root, 'Queen pawn.');
+    setPositionNote(c, k('Nf6'), 'Indian.');
+    setPositionNote(c, k('Nf6 c4 e6'), '   ');
+    setPositionNote(c, k('Nf6 c4 e6 Nc3'), 'Nimzo.');
+    const stops = [
+      { key: root, label: '1. d4' },
+      { key: k('Nf6'), label: '1... Nf6' },
+      { key: k('Nf6 c4'), label: '2. c4' },
+      { key: k('Nf6 c4 e6'), label: '2... e6' },
+      { key: k('Nf6'), label: 'again' },
+      { key: k('Nf6 c4 e6 Nc3'), label: '3. Nc3' },
+    ];
+    expect(lineNotes(c, stops, k('Nf6 c4 e6 Nc3'))).toEqual([
+      { key: root, label: '1. d4', note: 'Queen pawn.' },
+      { key: k('Nf6'), label: '1... Nf6', note: 'Indian.' },
+    ]);
+    expect(lineNotes(c, stops).map((n) => n.label)).toEqual(['1. d4', '1... Nf6', '3. Nc3']);
   });
 });
 

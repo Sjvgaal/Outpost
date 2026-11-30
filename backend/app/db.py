@@ -293,13 +293,36 @@ class Database:
         if not rows:
             return 0
         with self.lock:
-            before = self.conn.total_changes
             self.conn.execute("BEGIN")
+            # A game removed before (a tombstone) may come back, e.g. imported again.
+            self.conn.executemany(
+                "DELETE FROM games WHERE user_id = ? AND id = ? AND account_id = ''", [(uid, r[1]) for r in rows]
+            )
+            before = self.conn.total_changes
             self.conn.executemany(
                 "INSERT OR IGNORE INTO games (user_id, id, account_id, json) VALUES (?, ?, ?, ?)", rows
             )
             self.conn.execute("COMMIT")
             return self.conn.total_changes - before
+
+    def game_account_of(self, uid: int, game_id: str) -> str | None:
+        """The account a stored game belongs to (None if unknown or removed)."""
+        row = self.conn.execute(
+            "SELECT account_id FROM games WHERE user_id = ? AND id = ? AND account_id != ''", (uid, game_id)
+        ).fetchone()
+        return row[0] if row else None
+
+    def delete_game(self, uid: int, game_id: str) -> None:
+        """Replace the game by a tombstone (no account, a new sequence number), so devices
+        that sync with a cursor learn it is gone."""
+        with self.lock:
+            self.conn.execute("BEGIN")
+            self.conn.execute("DELETE FROM games WHERE user_id = ? AND id = ?", (uid, game_id))
+            self.conn.execute(
+                "INSERT INTO games (user_id, id, account_id, json) VALUES (?, ?, '', ?)",
+                (uid, game_id, dumps({"id": game_id, "deleted": True})),
+            )
+            self.conn.execute("COMMIT")
 
     def count_games(self, uid: int, aid: str) -> int:
         return self.conn.execute(

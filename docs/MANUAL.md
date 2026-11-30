@@ -166,7 +166,7 @@ start again by themselves after a reboot.
 then opens full screen and works offline.
 
 The Pi also downloads everyone's Lichess and Chess.com games: new ones every 6 hours
-(`GAMES_SYNC_HOURS`), or right away with **Sync** under My games.
+(`GAMES_SYNC_HOURS`), or right away with **Sync** under Settings → Game accounts.
 
 ---
 
@@ -205,8 +205,9 @@ again before removing anything.
 
 ### In the app
 
-- Your name in the top bar → **Change password**. This logs your other devices out.
-- **Log out** in the same menu. Each user has their own local copy on a device, so two people
+- Settings (⚙ in the library) → **Your account**, or your name in the top bar: **Change
+  password**. This logs your other devices out.
+- **Log out** in the same places. Each user has their own local copy on a device, so two people
   can share one iPad by logging in and out.
 - A login lasts 90 days (`SESSION_DAYS`).
 
@@ -226,8 +227,8 @@ token. Create one at <https://lichess.org/account/oauth/token>; it needs **no sc
 The token only ever lives on the server or dev server and never reaches the browser. Never
 commit it: `.env.local` and `secrets/` are git-ignored.
 
-This token is separate from **Log in with Lichess** under My games, which only makes game
-downloads faster.
+This token is separate from **Log in with Lichess** under Settings → Game accounts, which only
+makes game downloads faster.
 
 ---
 
@@ -265,8 +266,9 @@ From local-only mode to a server, or from one server to another:
 
 1. In the old app, each course's ⋯ menu → **Export (.outpost.json)**.
 2. In the new app, **Import course** in the library.
-3. PGN game files: import them again under My games. Lichess and Chess.com accounts you just
-   add again; the server downloads the games anew.
+3. PGN game files: import them again (My games → **Import PGN**). Lichess and Chess.com
+   accounts you just add again under Settings → Game accounts; the server downloads the games
+   anew.
 
 Trainer progress is not part of course files.
 
@@ -297,6 +299,9 @@ To turn a chess book you own (EPUB) into a course, there is a converter for deve
   course** stores what you played; undo, redo and reset are in the row toolbar.
 - **Notes:** tap a note to edit it (Markdown, saved automatically). There is a note on the move
   and one on the resulting position. Link idea notes with `[[Title]]`.
+- **The story of a line:** above a row's position note are the position notes of the earlier
+  positions in the line, from the start of the course to this row's board. They are hidden at
+  first: scroll up in the position note, or tap *N earlier notes in this line*, to read them.
 - **Tags** sit behind the tag button: `main line`, `critical`, `sideline`, `trap`, `review`, or
   your own.
 - Mark one of your moves as the **main move** when you have several.
@@ -323,10 +328,52 @@ schedule.
 
 ### My games
 
-Add your Lichess and Chess.com usernames (optionally only games since a date), or **Import games
-from PGN**. With a server, the server downloads them. Choose a course to see where each game left
-your repertoire, and whether you or your opponent left it. Open a game to step through it and
-write notes per position; **Copy my note into the course** adds it to the course's note.
+First add your Lichess and Chess.com usernames under **Settings → Game accounts** (optionally only
+games since a date). With a server, the server downloads them. Then **My games** shows, from top
+to bottom:
+
+- **Filters**: *Online*, *Over the board* or *All*; speeds and "rated only" (online games only);
+  and the period. Everything on the page, and your results on the course page, follow them.
+- **How you score**: as White, as Black and overall, with the average rating of your opponents
+  and your performance rating.
+- **Your openings**: per colour, each opening family with your games and score; tap one to see
+  its variations, and a variation to list those games. Games after 1.e4 get their usual names
+  (Caro-Kann → Advance, Exchange, Panov). Games after 1.d4 and quiet first moves (1.Nf3, 1.c4,
+  1.g3) are named by **Black's setup** (King's Indian, Grünfeld, Benoni, QGD, Slav, Nimzo, …)
+  whatever move order White used, with the book variation or White's system (London, Catalan,
+  fianchetto, …) as the variation. Opening names come from the Lichess opening list (public
+  domain).
+- **Your games against your repertoire**: choose a course to see where your games left it, and
+  whether you or your opponent left it.
+- **Over the board**: your tournament games grouped by event, with your score (3½ / 5) and
+  performance rating. **Import PGN** adds a tournament's games ("These are over-the-board games"
+  is ticked by default); **+ OTB game** enters one by hand: play or type the moves and fill in
+  opponent, ratings, result, event and round. A game entered by mistake can be removed (✕).
+  Under Settings → Game accounts, a PGN account can be switched between online and OTB.
+- **Games**: all games, newest first. Open one to step through it and write notes per position;
+  **Copy my note into the course** adds it to the course's note.
+
+### Opening tree
+
+**Opening tree** on the main screen (also **Tree** on a course page, and a link on My games)
+shows what was played from each position, one board beside a table of moves. Click a move or
+play one on the board to go deeper; the line under the board (or ← and →) goes back and forth.
+Pick what the tree shows at the top:
+
+- **Your games**, as White or as Black: each move with how often you played or met it, your
+  score and when it was last played.
+- **A course**: the course's moves first (★ main, *book*, *transposes*), each with your results
+  from your games and how often it is played on Lichess, then moves that you or your opponents
+  played, or that are popular, which the course doesn't have (*not in course*). The position's
+  note is shown under the board, with a link to that position in the course.
+- **Another player** (**+ Look up a player…**): their Lichess or Chess.com username and how far
+  back to go (default: the last 12 months). Their games are downloaded (with a server, by the
+  server) and kept as a *scouted player*: opening them again is instant, and **Update** fetches
+  their new games. Scouted players never count in your own statistics; they are listed under
+  Settings → Game accounts, where you can also remove them.
+
+The speed and period filters are the same as on My games. Positions are matched as positions,
+so games that reach one by another move order count there too.
 
 ### Ideas and search
 
@@ -334,10 +381,14 @@ write notes per position; **Copy my note into the course** adds it to the course
 to link it; the idea page lists every position that links to it. The search box searches all
 notes and tags of all courses.
 
-### Appearance
+### Settings
 
-Settings → **Appearance**: light, dark or system mode; colour theme; and the row layout
-(*rail* puts the engine beside the board, *column* puts it under).
+**⚙** in the library (or ☰ → *All settings…* on a course page) opens all settings:
+**Appearance** (light, dark or system mode; colour theme; the row layout: *rail* puts the engine
+beside the board, *column* under it), **Course page** (auto-advance, arrows, the board at the
+top, your results, popular moves not in your repertoire), **Engine and play** (row analysis and
+the Play vs computer defaults), **Game accounts**, and **Your account** (password, log out).
+The explorer database (Lichess or Masters) is per course, in the course page's ☰ menu.
 
 ---
 

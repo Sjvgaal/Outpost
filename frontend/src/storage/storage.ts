@@ -4,7 +4,7 @@
  * to IndexedDB or fetch directly.
  */
 import type { Course, Cover, Side } from '../core/types';
-import type { GameAccount, GameRecord, GamesPeriod, Speed } from '../core/games';
+import type { GameAccount, GameRecord, GameSource, GamesPeriod, Speed } from '../core/games';
 import type { Card } from '../core/srs';
 import type { Idea } from '../core/ideas';
 
@@ -40,6 +40,10 @@ export interface Prefs {
   /** Only count games from this period (the last N months, or since gamesFrom). */
   gamesPeriod: GamesPeriod;
   gamesFrom: string;
+  /** Online games, over-the-board games, or both. */
+  gamesSource: GameSource;
+  /** The opening tree last looked at (its address), so "Opening tree" opens it again. */
+  treeLast: string;
   showMyGames: boolean;
   /** Appearance: follow the system, or force light or dark. */
   colorMode: ColorMode;
@@ -67,6 +71,8 @@ export const DEFAULT_PREFS: Prefs = {
   gamesRatedOnly: false,
   gamesPeriod: 'all',
   gamesFrom: '',
+  gamesSource: 'all',
+  treeLast: '',
   showMyGames: true,
   colorMode: 'system',
   theme: 'classic',
@@ -95,8 +101,12 @@ export interface Storage {
   /** Deletes the account and its games. */
   deleteAccount(id: string): Promise<void>;
   putGames(games: GameRecord[]): Promise<void>;
+  /** Removes one imported (PGN) game, e.g. an over-the-board game entered by mistake. */
+  deleteGame(id: string): Promise<void>;
   /** Games, optionally only those where you played `color`. */
   listGames(color?: Side): Promise<GameRecord[]>;
+  /** The games of one account (e.g. a scouted player). */
+  listAccountGames(accountId: string): Promise<GameRecord[]>;
   countGames(accountId: string): Promise<number>;
   /** Your notes on positions of one game, keyed by position key (kept apart from course notes). */
   getGameNotes(gameId: string): Promise<Record<string, string>>;

@@ -18,7 +18,6 @@
   import { boardState, uciSquares } from '../lib/board-state';
   import { courseHref, libraryHref, router } from '../lib/router.svelte';
   import { prefs } from '../lib/prefs.svelte';
-  import AppearanceSettings from '../components/AppearanceSettings.svelte';
   import Icon from '../components/Icon.svelte';
   import { ms } from '../lib/motion';
   import { storage, sync } from '../storage';
@@ -31,14 +30,15 @@
     rootLine,
     setPositionNote,
     setPositionTags,
+    type LineStop,
   } from '../core/course';
   import { formatSanLine, plyOf } from '../core/moves';
   import { turnOfKey } from '../core/fen-key';
   import { isTransposition, type Edge, type ExplorerDb } from '../core/types';
   import { buildRows, type ExplorerData } from '../core/explorer';
-  import { analyseGames, filterGames, periodLabel, scorePct, type CourseGames } from '../core/games';
+  import { analyseGames, filterGames, otbAccountIds, periodLabel, scorePct, type CourseGames } from '../core/games';
   import { myGames } from '../games/my-games.svelte';
-  import { gamesHref, searchHref, trainHref } from '../lib/router.svelte';
+  import { gamesHref, searchHref, settingsHref, trainHref, treeHref } from '../lib/router.svelte';
   import { counts as trainerCounts } from '../core/trainer';
   import type { Card } from '../core/srs';
   import { explorer } from '../explorer/client.svelte';
@@ -132,13 +132,23 @@
       session.book,
       mineHere?.moves,
     );
+    // The positions from the root to the anchor, for the story of notes above each row's note.
+    const rootSans = root.moves.map((m) => m.san);
+    const lineStops: LineStop[] = [
+      {
+        key: resolved.keys[0]!,
+        label: rootSans.length ? formatSanLine(rootSans.slice(-1), rootPly - 1) : 'Start position',
+      },
+      ...resolved.edges.map((e, i) => ({ key: e.to, label: formatSanLine([e.san], rootPly + i) })),
+    ];
     return {
       course,
       resolved,
+      lineStops,
       anchorKey,
       anchorPly: rootPly + resolved.edges.length,
       rootPly,
-      rootSans: root.moves.map((m) => m.san),
+      rootSans,
       rows: [...built.rows, ...built.gaps],
       bookRows: built.rows.length,
       mineHere,
@@ -188,6 +198,7 @@
       ratedOnly: prefs.value.gamesRatedOnly,
       period: prefs.value.gamesPeriod,
       from: prefs.value.gamesFrom,
+      source: prefs.value.gamesSource,
     };
     const s = session;
     if (!s || !prefs.value.showMyGames) {
@@ -195,9 +206,9 @@
       return;
     }
     let cancelled = false;
-    void myGames.games(s.course.side).then((all) => {
+    void Promise.all([myGames.games(s.course.side), myGames.accounts()]).then(([all, accounts]) => {
       if (cancelled) return;
-      const games = filterGames(all, filter);
+      const games = filterGames(all, { ...filter, otbAccounts: otbAccountIds(accounts) });
       mine = games.length ? analyseGames(s.course, games, s.book) : undefined;
     });
     return () => {
@@ -310,6 +321,14 @@
           Train{#if train.due + train.fresh > 0}<span class="count">{train.due} due · {train.fresh} new</span>{/if}
         </a>
       {/if}
+      <a
+        class="button"
+        href={treeHref({ kind: 'course', id }, 'white', view.validPath)}
+        title="This course as an opening tree, with your games and Lichess popularity"
+        data-testid="tree-button"
+      >
+        Tree
+      </a>
       <button
         class="engine-toggle"
         class:on={prefs.value.engine}
@@ -366,7 +385,7 @@
             /> Show popular moves not in my repertoire
           </label>
           <hr />
-          <AppearanceSettings />
+          <a class="button" href={settingsHref('course')} data-testid="all-settings">All settings…</a>
           {#if explorer.status === 'no-token'}
             <p class="hint">
               The explorer needs a Lichess token: add <code>LICHESS_TOKEN=…</code> to <code>frontend/.env.local</code> and
@@ -527,6 +546,7 @@
           anchorKey={view.anchorKey}
           anchorPath={view.validPath}
           anchorPly={view.anchorPly}
+          lineStops={view.lineStops}
           {edge}
           stats={view.stats.get(edge.uci)}
           mine={view.mineHere?.moves.get(edge.uci)}
@@ -553,6 +573,7 @@
           anchorKey={view.anchorKey}
           anchorPath={view.validPath}
           anchorPly={view.anchorPly}
+          lineStops={view.lineStops}
           edge={null}
           {orientation}
           showArrows={prefs.value.showArrows}

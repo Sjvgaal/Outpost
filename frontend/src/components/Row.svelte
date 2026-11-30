@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import type { Key } from 'chessground/types';
   import Board from './Board.svelte';
   import NoteEditor from './NoteEditor.svelte';
@@ -16,6 +17,7 @@
     edgesFrom,
     getEdge,
     lichessAnalysisUrl,
+    lineNotes,
     mainEdge,
     pathTo,
     setEdgeNote,
@@ -23,6 +25,7 @@
     setPositionNote,
     setPositionTags,
     traceLine,
+    type LineStop,
   } from '../core/course';
   import { positionFromKey, turnOfKey, type PositionKey } from '../core/fen-key';
   import { formatSanLine } from '../core/moves';
@@ -33,6 +36,7 @@
   import { engine, type Analysis } from '../engine/manager.svelte';
   import { keyToFen } from '../core/fen-key';
   import type { FocusRequest } from '../lib/focus';
+  import { reducedMotion } from '../lib/motion';
 
   interface Props {
     session: CourseSession;
@@ -41,6 +45,8 @@
     anchorPath: string[];
     /** Ply of the anchor position (0 = white to make move 1). */
     anchorPly: number;
+    /** The positions from the root to the anchor (for the story of earlier notes). */
+    lineStops?: LineStop[];
     /** The book move this row shows, or null for the "new move" row. */
     edge: Edge | null;
     orientation: 'white' | 'black';
@@ -68,6 +74,7 @@
     anchorKey,
     anchorPath,
     anchorPly,
+    lineStops = [],
     edge,
     stats,
     explorer,
@@ -146,6 +153,57 @@
     const i = steps.findLastIndex((s) => s.inBook);
     return i >= 0 ? formatSanLine([steps[i]!.played.san], anchorPly + i) : '';
   });
+  /**
+   * The story: position notes along the whole line (root → anchor → this row's moves) before
+   * the position whose note is shown. They sit above that note and only show when scrolling up.
+   */
+  const shownKey = $derived(trace.inBook ? curKey : trace.lastBookKey);
+  const earlier = $derived.by(() => {
+    void session.rev;
+    if (fullLine.length === 0) return [];
+    const stops = [...lineStops];
+    steps.forEach((s, i) => {
+      if (s.inBook) stops.push({ key: s.played.to, label: formatSanLine([s.played.san], anchorPly + i) });
+    });
+    const at = stops.findLastIndex((s) => s.key === shownKey);
+    return lineNotes(session.course, at >= 0 ? stops.slice(0, at) : stops, shownKey);
+  });
+
+  let storyEl = $state<HTMLElement>();
+  let currentEl = $state<HTMLElement>();
+  /** Height of the story box, and of the shown note itself (the box is never smaller). */
+  let storyHeight = $state(0);
+  let currentHeight = $state(0);
+  /** Keep the shown note at the top until the user scrolls up into the story. */
+  let pinned = true;
+
+  function pin() {
+    if (storyEl && currentEl) storyEl.scrollTop = currentEl.offsetTop;
+  }
+  $effect(() => {
+    // A new position (or a new set of earlier notes) starts at its own note again.
+    void shownKey;
+    void earlier.length;
+    pinned = true;
+    pin();
+  });
+  $effect(() => {
+    // Rows resize while boards mount and explorer stats arrive.
+    void storyHeight;
+    void currentHeight;
+    if (pinned) pin();
+  });
+  function onstoryscroll() {
+    if (storyEl && currentEl) pinned = Math.abs(storyEl.scrollTop - currentEl.offsetTop) < 2;
+  }
+  /** Scroll so the previous note in the story comes into view. */
+  function showEarlier(e: Event) {
+    e.stopPropagation();
+    const prev = storyEl?.querySelector<HTMLElement>('.story-earlier > li:last-child');
+    if (!storyEl || !prev) return;
+    storyEl.scrollTo({ top: prev.offsetTop, behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }
+
   const moveLabel = $derived(edge ? formatSanLine([edge.san], anchorPly) : 'New move from here');
 
   function onmove(orig: Key, dest: Key) {
@@ -361,13 +419,16 @@
         testid="move-note"
       />
     {/if}
-    <NoteEditor
-      label="Position note"
-      placeholder="Plans, ideas, typical structures…"
-      value={positionData?.note ?? ''}
-      onsave={(t) => session.mutate((c) => setPositionNote(c, curKey, t))}
-      testid="position-note"
-    />
+    {#snippet positionNote()}
+      <NoteEditor
+        label="Position note"
+        placeholder="Plans, ideas, typical structures…"
+        value={positionData?.note ?? ''}
+        onsave={(t) => session.mutate((c) => setPositionNote(c, curKey, t))}
+        testid="position-note"
+      />
+    {/snippet}
+    {@render story(positionNote)}
   {:else}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div class="oob" onclick={stop} data-testid="out-of-book">
@@ -380,9 +441,50 @@
         </a>
       </div>
     </div>
-    {#if positionData?.note}
-      <NoteEditor label="Last book position" value={positionData.note} readonly dimmed />
-    {/if}
+    {#snippet lastBookNote()}
+      {#if positionData?.note}
+        <NoteEditor label="Last book position" value={positionData.note} readonly dimmed />
+      {/if}
+    {/snippet}
+    {@render story(lastBookNote)}
+  {/if}
+{/snippet}
+
+<!--
+  The shown position note, with the notes of the earlier positions in the line above it.
+  The box opens scrolled to the shown note; scrolling up reads the line's story so far.
+  The earlier notes do not make the row taller (contain: size): the box fills the space
+  the row already has, and is at least as tall as the shown note.
+-->
+{#snippet story(current: Snippet)}
+  {#if earlier.length}
+    <div
+      class="story"
+      bind:this={storyEl}
+      bind:clientHeight={storyHeight}
+      onscroll={onstoryscroll}
+      style:--current-height="{currentHeight}px"
+      data-testid="note-story"
+    >
+      <ol class="story-earlier" data-testid="earlier-notes">
+        {#each earlier as n (n.key)}
+          <li>
+            <NoteEditor label="After {n.label}" value={n.note} readonly dimmed plainLabel testid="earlier-note" />
+          </li>
+        {/each}
+      </ol>
+      <div class="story-current" bind:this={currentEl} style:min-height="{storyHeight}px">
+        <div bind:offsetHeight={currentHeight}>
+          <button class="story-up" onclick={showEarlier} data-testid="show-earlier">
+            <Icon name="up" size={13} />
+            {earlier.length} earlier {earlier.length === 1 ? 'note' : 'notes'} in this line
+          </button>
+          {@render current()}
+        </div>
+      </div>
+    </div>
+  {:else}
+    {@render current()}
   {/if}
 {/snippet}
 
@@ -732,6 +834,40 @@
   }
 
   /* ---- notes ---- */
+  .story {
+    position: relative;
+    flex: 1 1 0;
+    min-height: max(var(--current-height), 7rem);
+    contain: size;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .story-earlier {
+    list-style: none;
+    margin: 0;
+    padding: 0 0 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  .story-current {
+    border-top: 1px solid var(--border);
+  }
+  .story-up {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin: 0.35rem 0 0;
+    padding: 0.1rem 0.4rem;
+    font-size: 0.75rem;
+    color: var(--muted);
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .story-up:hover {
+    color: var(--fg);
+  }
   .chips-row {
     display: flex;
     gap: 0.35rem;

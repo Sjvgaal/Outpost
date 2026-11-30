@@ -85,7 +85,7 @@ test('games and game notes are kept on the server: another device has them witho
   const user = newUser();
   const desktop = await device(browser, contexts, user);
   await createCourse(desktop, unique('Games'));
-  await desktop.goto('/#/games');
+  await desktop.goto('/#/settings/accounts');
   await expect(desktop.getByTestId('accounts-intro')).toContainText('Your server downloads your games');
   await desktop.getByTestId('import-pgn-games').click();
   await desktop.getByTestId('pgn-games-text').fill(PGN);
@@ -95,6 +95,7 @@ test('games and game notes are kept on the server: another device has them witho
   await expect(pgnCard(desktop).getByTestId('account-status')).toContainText('2 games');
 
   // A note on a position of one game.
+  await desktop.goto('/#/games');
   await desktop.getByTestId('game-row').filter({ hasText: 'Club Rival' }).getByTestId('view-game').click();
   const viewer = desktop.getByTestId('game-viewer');
   await viewer
@@ -109,15 +110,28 @@ test('games and game notes are kept on the server: another device has them witho
   await expect(desktop.getByTestId('sync-badge')).toHaveAttribute('data-status', 'synced', { timeout: 15_000 });
 
   const ipad = await device(browser, contexts, user);
-  await ipad.goto('/#/games');
+  await ipad.goto('/#/settings/accounts');
   await expect(pgnCard(ipad).getByTestId('account-status')).toContainText('2 games');
+  await ipad.goto('/#/games');
   await ipad.getByTestId('game-row').filter({ hasText: 'Club Rival' }).getByTestId('view-game').click();
   await expect(ipad.getByTestId('game-viewer').getByTestId('game-note')).toContainText('Noted on the desktop');
   await ipad.getByTestId('close-focus').click();
 
+  // Removing one (over-the-board) game on the desktop removes it on the iPad at its next sync.
+  await desktop.goto('/#/games');
+  const club = desktop.locator('[data-testid="otb-event"][data-event="Club"]');
+  await club.getByRole('button').first().click();
+  await club.getByTestId('otb-game').filter({ hasText: 'Another' }).getByTestId('remove-game').click();
+  await expect(club.getByTestId('otb-game')).toHaveCount(1);
+  await expect(desktop.getByTestId('game-row')).toHaveCount(1);
+  await ipad.reload();
+  await expect(ipad.getByTestId('game-row')).toHaveCount(1, { timeout: 15_000 });
+  await expect(ipad.getByTestId('game-row')).toContainText('Club Rival');
+
   // Removing the account on the iPad removes it on the desktop too.
+  await ipad.goto('/#/settings/accounts');
   await pgnCard(ipad).getByRole('button', { name: 'Remove' }).click();
   await expect(pgnCard(ipad)).toHaveCount(0);
-  await desktop.goto('/#/games');
+  await desktop.goto('/#/settings/accounts');
   await expect(pgnCard(desktop)).toHaveCount(0);
 });

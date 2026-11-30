@@ -30,6 +30,47 @@ test('create a 1.d4 course, add lines on the boards, notes persist after reload'
   await expect(row(page, 'd5')).toBeVisible();
 });
 
+test('earlier position notes of the line sit above the position note, shown when scrolling up', async ({ page }) => {
+  await newCourse(page, 'Story', '1.d4');
+  await play(newMoveRow(page).getByTestId('row-board'), ['g8f6', 'c2c4', 'e7e6', 'b1c3']);
+  await newMoveRow(page).getByTestId('add-line').click();
+
+  const nf6 = row(page, 'Nf6');
+  await nf6
+    .getByTestId('position-note')
+    .getByRole('button', { name: /add a note|plans/i })
+    .click();
+  await nf6.getByTestId('note-textarea').fill('Indian defences.');
+  await nf6.getByTestId('note-textarea').press('Escape');
+  await expect(nf6.getByTestId('note-story')).toHaveCount(0);
+
+  // Playing on the row board: the Nf6 note moves into the story above the new position's note.
+  await play(nf6.getByTestId('row-board'), ['c2c4', 'e7e6']);
+  const story = nf6.getByTestId('note-story');
+  await expect(story.getByTestId('earlier-note')).toHaveCount(1);
+  await expect(story.getByTestId('earlier-note')).toContainText('Indian defences.');
+  await expect(story.getByTestId('earlier-note')).toContainText('After 1... Nf6');
+  // Hidden until scrolled up; the position note itself is what shows.
+  await expect(story.getByTestId('earlier-note')).not.toBeInViewport();
+  await expect(story.getByTestId('position-note')).toBeInViewport();
+  // The move note stays outside the story.
+  await expect(story.getByTestId('move-note')).toHaveCount(0);
+  await expect(nf6.getByTestId('move-note')).toBeVisible();
+
+  await story.getByTestId('show-earlier').click();
+  await expect(story.getByTestId('earlier-note')).toBeInViewport();
+
+  // Back at the row start, nothing is earlier than the Nf6 position itself.
+  await nf6.getByRole('button', { name: 'Reset row' }).click();
+  await expect(nf6.getByTestId('note-story')).toHaveCount(0);
+
+  // After advancing, the story runs from the root through the anchor.
+  await nf6.getByTestId('row-header').click();
+  const e6 = row(page, 'e6');
+  await expect(e6.getByTestId('earlier-note')).toContainText('Indian defences.');
+  await expect(e6.getByTestId('earlier-note')).not.toBeInViewport();
+});
+
 test('advancing, auto-advance and going back via the breadcrumb', async ({ page }) => {
   await newCourse(page, 'Nav', '1.d4');
   await play(newMoveRow(page).getByTestId('row-board'), ['g8f6', 'c2c4', 'e7e6', 'g1f3']);

@@ -19,7 +19,8 @@ import { applyOps, diffCourse } from '../core/sync-ops';
 import { mergeCards } from '../core/srs';
 import { cloneCourse } from '../core/course';
 import type { Course } from '../core/types';
-import { api, ApiError, deviceCopy, type ServerGameAccount, type User } from './server';
+import { api, ApiError, deviceCopy, isTombstone, type ServerGameAccount, type User } from './server';
+import type { GameRecord } from '../core/games';
 import type { LocalStorageAdapter } from './local';
 
 export type SyncStatus = 'starting' | 'local' | 'login' | 'syncing' | 'synced' | 'pending' | 'offline' | 'error';
@@ -405,7 +406,8 @@ export class SyncEngine {
     for (let after = await this.local.gamesCursor(); ;) {
       const page = await api.games(after);
       if (page.games.length) {
-        await this.local.putGames(page.games);
+        await this.local.putGames(page.games.filter((g): g is GameRecord => !isTombstone(g)));
+        await this.local.deleteGames(page.games.filter(isTombstone).map((g) => g.id));
         changed = true;
       }
       await this.local.setGamesCursor(page.next);

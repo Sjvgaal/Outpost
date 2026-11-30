@@ -274,6 +274,33 @@ export function traceLine(
   return { steps, inBook, transposed: inBook && !onEdges, bookPlies, lastBookKey };
 }
 
+/** A position along a line, with a label for the move that reached it (e.g. "2. c4"). */
+export interface LineStop {
+  key: PositionKey;
+  label: string;
+}
+
+export interface LineNote extends LineStop {
+  note: string;
+}
+
+/**
+ * The position notes along a line, oldest first (the "story" above a row's position note).
+ * Positions without a note are skipped, as are repeats and `exclude` (the position whose
+ * note is shown below the story), so a note never appears twice.
+ */
+export function lineNotes(course: Course, stops: readonly LineStop[], exclude?: PositionKey): LineNote[] {
+  const seen = new Set<PositionKey>(exclude ? [exclude] : []);
+  const out: LineNote[] = [];
+  for (const stop of stops) {
+    if (seen.has(stop.key)) continue;
+    seen.add(stop.key);
+    const note = course.positions[stop.key]?.note;
+    if (note?.trim()) out.push({ ...stop, note });
+  }
+  return out;
+}
+
 function cleanTags(tags: readonly string[]): string[] {
   const out: string[] = [];
   for (const t of tags) {

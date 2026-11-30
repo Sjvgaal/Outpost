@@ -7,10 +7,21 @@
     placeholder?: string;
     readonly?: boolean;
     dimmed?: boolean;
+    /** Keep the label's case (it holds moves in SAN, where "c4" must not become "C4"). */
+    plainLabel?: boolean;
     onsave?: (text: string) => void;
     testid?: string;
   }
-  let { value, label, placeholder = 'Add a note…', readonly = false, dimmed = false, onsave, testid }: Props = $props();
+  let {
+    value,
+    label,
+    placeholder = 'Add a note…',
+    readonly = false,
+    dimmed = false,
+    plainLabel = false,
+    onsave,
+    testid,
+  }: Props = $props();
 
   const SAVE_DEBOUNCE = 600;
   let editing = $state(false);
@@ -63,7 +74,7 @@
 
 <section class="note" class:dimmed data-testid={testid}>
   <header>
-    <span class="label">{label}</span>
+    <span class="label" class:plain={plainLabel}>{label}</span>
     {#if !readonly && !editing && value.trim()}
       <button class="icon" aria-label="Edit {label.toLowerCase()}" onclick={start} data-testid="edit-note">✎</button>
     {/if}
@@ -112,6 +123,11 @@
     letter-spacing: 0.04em;
     color: var(--muted);
     flex: 1;
+  }
+  .label.plain {
+    font-size: 0.8rem;
+    text-transform: none;
+    letter-spacing: 0;
   }
   textarea {
     width: 100%;

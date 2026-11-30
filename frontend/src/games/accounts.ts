@@ -6,13 +6,13 @@ import { toasts } from '../lib/toast.svelte';
 import { completeLichessLogin } from './lichess-auth';
 import { gameSync } from './sync.svelte';
 import { myGames } from './my-games.svelte';
-import { gamesHref, router } from '../lib/router.svelte';
+import { router, settingsHref } from '../lib/router.svelte';
 
 /** Finish a Lichess login after the redirect: store the token on the account (adding it if new) and sync. */
 export async function finishLichessLogin(): Promise<void> {
   const r = await completeLichessLogin();
   if (!r) return;
-  router.go(gamesHref(), true);
+  router.go(settingsHref('accounts'), true);
   if ('error' in r) {
     toasts.error(r.error);
     return;

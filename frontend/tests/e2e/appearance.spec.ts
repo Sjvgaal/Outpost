@@ -16,12 +16,13 @@ test('row layout, light/dark mode and theme switch from the settings and persist
   await expect(d5.getByTestId('tag-popover')).toHaveCount(0);
   await expect(d5.getByTestId('tag-menu')).toHaveAttribute('aria-label', 'Tags: critical');
 
-  await page.locator('summary[aria-label="Settings"]').click();
-  await page.getByTestId('layout-column').click();
-  await expect(d5).toHaveAttribute('data-layout', 'column');
-  // The "under the board" layout shows critical as an icon.
-  await expect(d5.getByTestId('tag-mark')).toHaveCount(1);
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
 
+  // All settings live on the Settings page, reached from the course page's menu.
+  await page.locator('summary[aria-label="Settings"]').click();
+  await page.getByTestId('all-settings').click();
+  await expect(page.getByTestId('settings')).toBeVisible();
+  await page.getByTestId('layout-column').click();
   await page.getByTestId('mode-dark').click();
   await page.getByTestId('theme-ocean').click();
   const html = page.locator('html');
@@ -30,13 +31,17 @@ test('row layout, light/dark mode and theme switch from the settings and persist
   const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   expect(await bg()).toBe('rgb(21, 23, 26)');
 
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(d5).toHaveAttribute('data-layout', 'column');
+  // The "under the board" layout shows critical as an icon.
+  await expect(d5.getByTestId('tag-mark')).toHaveCount(1);
+
   await page.reload();
   await expect(html).toHaveAttribute('data-mode', 'dark');
   await expect(html).toHaveAttribute('data-theme', 'ocean');
   await expect(row(page, 'd5')).toHaveAttribute('data-layout', 'column');
 
-  await page.locator('summary[aria-label="Settings"]').click();
+  await page.goto('/#/settings/appearance');
   await page.getByTestId('mode-light').click();
   await expect(html).toHaveAttribute('data-mode', 'light');
   expect(await bg()).toBe('rgb(244, 246, 248)');

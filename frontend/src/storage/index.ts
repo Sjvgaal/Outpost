@@ -33,6 +33,7 @@ class SyncingStorage implements Storage {
   listAccounts = () => local.listAccounts();
   listGames: Storage['listGames'] = (c) => local.listGames(c);
   countGames = (id: string) => local.countGames(id);
+  listAccountGames = (id: string) => local.listAccountGames(id);
   getCards = (courseId: string) => local.getCards(courseId);
   getGameNotes = (gameId: string) => local.getGameNotes(gameId);
   listIdeas = () => local.listIdeas();
@@ -64,6 +65,11 @@ class SyncingStorage implements Storage {
     if (sync.serverMode)
       for (let i = 0; i < games.length; i += UPLOAD_BATCH) await api.uploadGames(games.slice(i, i + UPLOAD_BATCH));
     await local.putGames(games);
+  }
+
+  async deleteGame(id: string): Promise<void> {
+    if (sync.serverMode) await api.deleteGame(id);
+    await local.deleteGame(id);
   }
 
   async setGameNote(gameId: string, key: string, note: string): Promise<void> {

@@ -73,6 +73,10 @@ class GameAccountBody(BaseModel):
     since: float | None = None
     #: Lichess OAuth token ("Log in with Lichess"): kept on the server, never sent back.
     token: str | None = None
+    #: PGN accounts: over-the-board games (can be switched later).
+    otb: bool | None = None
+    #: Someone else's account, downloaded for the opening tree (set when adding it).
+    scout: bool | None = None
 
 
 class GamesBody(BaseModel):
@@ -385,11 +389,15 @@ def create_app(
                 acc["addedAt"] = body.addedAt or now_iso()
                 if body.since:
                     acc["since"] = body.since
+                if body.scout and body.site != "pgn":
+                    acc["scout"] = True
                 new = True
             else:
                 new = False
             if body.token and body.site == "lichess":
                 acc["token"] = body.token
+            if body.otb is not None and body.site == "pgn":
+                acc["otb"] = body.otb
             db.save_game_account(uid, acc)
         if body.site != "pgn" and (new or body.token):
             downloader.enqueue(uid, aid)
@@ -441,6 +449,20 @@ def create_app(
                 acc["lastSyncAt"] = now_iso()
                 db.save_game_account(uid, acc)
         return {"added": added}
+
+    @app.delete("/api/games/{game_id}", status_code=204)
+    def delete_game(game_id: str, uid: int = Depends(require_user)) -> None:
+        """Remove one imported or hand-entered (PGN) game; other devices drop it at their next sync."""
+        with db.lock:
+            aid = db.game_account_of(uid, game_id)
+            if aid is None:
+                raise HTTPException(status_code=404, detail="no such game")
+            acc = own_account(uid, aid)
+            if acc["site"] != "pgn":
+                raise HTTPException(status_code=400, detail="only imported (PGN) games can be removed")
+            db.delete_game(uid, game_id)
+            acc["gameCount"] = db.count_games(uid, aid)
+            db.save_game_account(uid, acc)
 
     @app.get("/api/game-notes")
     def list_game_notes(uid: int = Depends(require_user)) -> list[dict[str, Any]]:

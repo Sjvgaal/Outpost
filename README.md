@@ -22,8 +22,12 @@ move order (a transposition). Notes belong to positions, not to move orders.
   Stockfish.
 - **Move trainer**: spaced repetition of your own moves. At critical positions it asks for
   the plan first.
-- **Your games**: download your Lichess and Chess.com games (or import PGN) and see where each
-  game left your repertoire, and who left it.
+- **Your games**: download your Lichess and Chess.com games, import tournament PGNs or enter
+  over-the-board games by hand. See your score with White and Black and per opening and
+  variation (1.d4 games named by Black's setup: King's Indian, Grünfeld, QGD, …), your results
+  per tournament with a performance rating, and where each game left your repertoire.
+- **Opening tree**: your games, a course (with your results and Lichess popularity), or any
+  other Lichess or Chess.com player as an explorer-style tree.
 - **Idea notes**: standalone notes such as "Minority attack", linked from any note with
   `[[Minority attack]]`, with backlinks and full-text search.
 - **Works offline, syncs between devices**: install it on the iPad home screen. Each device
@@ -84,6 +88,12 @@ npm run test:e2e    # Playwright (once: npx playwright install chromium webkit)
 
 Backend: see [Running locally with the server](docs/MANUAL.md#b-with-the-server-accounts-and-sync)
 in the manual. Tests run with `.venv/bin/pytest` in `backend/`.
+
+## Credits
+
+Opening names: [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings)
+(CC0, public domain), built into `frontend/src/core/openings-data.json` by
+`frontend/scripts/make-openings.ts`.
 
 ## Licence
 

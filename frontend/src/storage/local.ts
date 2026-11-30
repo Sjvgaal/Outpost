@@ -175,9 +175,39 @@ export class LocalStorageAdapter implements Storage {
     await Promise.all([...games.map((g) => tx.store.put(g)), tx.done]);
   }
 
+  async deleteGame(id: string): Promise<void> {
+    await this.deleteGames([id]);
+  }
+
+  /** Removes games (and your notes on them), and updates their accounts' game counts. */
+  async deleteGames(ids: readonly string[]): Promise<void> {
+    if (!ids.length) return;
+    const db = await this.db;
+    const tx = db.transaction(['accounts', 'games', 'gameNotes'], 'readwrite');
+    const touched = new Set<string>();
+    for (const id of ids) {
+      const g = await tx.objectStore('games').get(id);
+      if (!g) continue;
+      touched.add(g.accountId);
+      await tx.objectStore('games').delete(id);
+      await tx.objectStore('gameNotes').delete(id);
+    }
+    for (const accountId of touched) {
+      const acc = await tx.objectStore('accounts').get(accountId);
+      if (!acc) continue;
+      const gameCount = await tx.objectStore('games').index('accountId').count(IDBKeyRange.only(accountId));
+      await tx.objectStore('accounts').put({ ...acc, gameCount });
+    }
+    await tx.done;
+  }
+
   async listGames(color?: Side): Promise<GameRecord[]> {
     const db = await this.db;
     return color ? db.getAllFromIndex('games', 'myColor', color) : db.getAll('games');
+  }
+
+  async listAccountGames(accountId: string): Promise<GameRecord[]> {
+    return (await this.db).getAllFromIndex('games', 'accountId', accountId);
   }
 
   async countGames(accountId: string): Promise<number> {

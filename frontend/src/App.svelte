@@ -6,6 +6,8 @@
   import Ideas from './routes/Ideas.svelte';
   import IdeaPage from './routes/IdeaPage.svelte';
   import Search from './routes/Search.svelte';
+  import Settings from './routes/Settings.svelte';
+  import Tree from './routes/Tree.svelte';
   import { finishLichessLogin } from './games/accounts';
   import Login from './routes/Login.svelte';
   import { sync } from './storage';
@@ -64,6 +66,10 @@
   <Search query={router.route.query} />
 {:else if router.route.name === 'games'}
   <Games />
+{:else if router.route.name === 'settings'}
+  <Settings section={router.route.section} />
+{:else if router.route.name === 'tree'}
+  <Tree source={router.route.source} color={router.route.color} path={router.route.path} />
 {:else}
   <Library />
 {/if}

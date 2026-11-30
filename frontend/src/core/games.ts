@@ -36,6 +36,13 @@ export interface GameAccount {
   chesscomDone?: string[];
   /** Only download games played from this time (ms); undefined = all. */
   since?: number;
+  /** PGN accounts: these are over-the-board games (My games → OTB). */
+  otb?: boolean;
+  /**
+   * Someone else's Lichess or Chess.com account, downloaded for the opening tree (scouting).
+   * Its games are that player's ("myColor" is their colour) and never count as yours.
+   */
+  scout?: boolean;
   gameCount: number;
 }
 
@@ -59,6 +66,9 @@ export interface GameRecord {
   result: '1-0' | '0-1' | '1/2-1/2';
   /** SAN moves, space separated. */
   moves: string;
+  /** PGN games: the event (tournament) and round, when the PGN names them. */
+  event?: string;
+  round?: string;
 }
 
 // ---------------------------------------------------------------- import
@@ -210,6 +220,9 @@ export function fromPgnGame(game: Game<PgnNodeData>, account: GameAccount): Game
   ).slice(0, 16);
   const rating = (s: string | undefined) => (s && /^\d+$/.test(s) ? { rating: Number(s) } : {});
   const site = h.get('Site') ?? '';
+  const named = (s: string | undefined) => (s && s.trim() && s.trim() !== '?' ? s.trim() : undefined);
+  const event = named(h.get('Event'));
+  const round = named(h.get('Round'));
   return {
     id: `pgn:${id}`,
     site: 'pgn',
@@ -223,7 +236,48 @@ export function fromPgnGame(game: Game<PgnNodeData>, account: GameAccount): Game
     myColor,
     result,
     moves: sans.join(' '),
+    ...(event ? { event } : {}),
+    ...(round ? { round } : {}),
   };
+}
+
+/** A game entered by hand (an over-the-board game), as you played it. */
+export interface GameEntry {
+  white: string;
+  black: string;
+  whiteElo?: number;
+  blackElo?: number;
+  result: GameRecord['result'];
+  /** YYYY-MM-DD */
+  date: string;
+  event?: string;
+  round?: string;
+  /** SAN moves from the start position. */
+  sans: string[];
+}
+
+const pgnTag = (v: string) => v.replace(/["\\]/g, '');
+
+/** The entry as PGN text, so it gets the same id as when the same game is imported from a PGN file. */
+export function entryToPgn(e: GameEntry): string {
+  const tags: [string, string][] = [
+    ['Event', e.event?.trim() || '?'],
+    ['Site', '?'],
+    ['Date', e.date ? e.date.replaceAll('-', '.') : '????.??.??'],
+    ['Round', e.round?.trim() || '?'],
+    ['White', e.white.trim() || '?'],
+    ['Black', e.black.trim() || '?'],
+    ['Result', e.result],
+  ];
+  if (e.whiteElo) tags.push(['WhiteElo', String(e.whiteElo)]);
+  if (e.blackElo) tags.push(['BlackElo', String(e.blackElo)]);
+  const moves = e.sans.map((san, i) => (i % 2 === 0 ? `${i / 2 + 1}. ${san}` : san)).join(' ');
+  return `${tags.map(([k, v]) => `[${k} "${pgnTag(v)}"]`).join('\n')}\n\n${moves} ${e.result}\n`;
+}
+
+/** A game entered by hand, for an OTB account (`account.username` must be White or Black). */
+export function gameFromEntry(e: GameEntry, account: GameAccount): GameRecord | undefined {
+  return gamesFromPgn(entryToPgn(e), account)[0];
 }
 
 /** All games in a PGN text that `account.username` played. */
@@ -445,13 +499,27 @@ export function replayGame(game: Pick<GameRecord, 'moves'>): { ucis: string[]; f
 /** Which games count: all time, the last N months, or since a date. */
 export type GamesPeriod = 'all' | '3' | '6' | '12' | '24' | 'custom';
 
+/** Which games the statistics use: online (Lichess, Chess.com, other PGN), over the board, or both. */
+export type GameSource = 'online' | 'otb' | 'all';
+
 export interface GamesFilter {
   speeds: readonly Speed[];
   ratedOnly: boolean;
   period: GamesPeriod;
   /** For period 'custom': YYYY-MM-DD, from the start of that (local) day. */
   from: string;
+  /** Default: all. */
+  source?: GameSource;
+  /**
+   * Accounts whose games are over-the-board games. Speeds and "rated only" are for online
+   * play: OTB games always pass them (a PGN without a time control looks "classical").
+   */
+  otbAccounts?: ReadonlySet<string>;
 }
+
+/** The ids of your over-the-board accounts. */
+export const otbAccountIds = (accounts: readonly GameAccount[]): Set<string> =>
+  new Set(accounts.filter((a) => a.site === 'pgn' && a.otb).map((a) => a.id));
 
 /** Start of the period, or undefined for all time. */
 export function periodStart(period: GamesPeriod, from: string, now: Date = new Date()): Date | undefined {
@@ -467,9 +535,14 @@ export function periodStart(period: GamesPeriod, from: string, now: Date = new D
 
 export function filterGames(games: readonly GameRecord[], f: GamesFilter, now: Date = new Date()): GameRecord[] {
   const start = periodStart(f.period, f.from, now)?.toISOString();
-  return games.filter(
-    (g) => f.speeds.includes(g.speed) && (!f.ratedOnly || g.rated) && (!start || g.playedAt >= start),
-  );
+  const source = f.source ?? 'all';
+  return games.filter((g) => {
+    const otb = !!f.otbAccounts?.has(g.accountId);
+    if (source === 'online' && otb) return false;
+    if (source === 'otb' && !otb) return false;
+    if (!otb && (!f.speeds.includes(g.speed) || (f.ratedOnly && !g.rated))) return false;
+    return !start || g.playedAt >= start;
+  });
 }
 
 /** "last 6 months", "since 1 Sep 2026", or "" for all time. */
@@ -480,4 +553,123 @@ export function periodLabel(period: GamesPeriod, from: string): string {
     return d ? `since ${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}` : '';
   }
   return `last ${period} months`;
+}
+
+// ---------------------------------------------------------------- performance
+
+/** Results, with your opponents' ratings for averages and a performance rating. */
+export interface Results extends Tally {
+  /** Sum and number of opponent ratings (games without one don't count). */
+  oppRatingSum: number;
+  oppRated: number;
+  /** Wins minus losses against rated opponents. */
+  ratedNet: number;
+}
+
+export const emptyResults = (): Results => ({ ...emptyTally(), oppRatingSum: 0, oppRated: 0, ratedNet: 0 });
+
+export const opponentOf = (g: GameRecord): Player => (g.myColor === 'white' ? g.black : g.white);
+
+export function addGame(r: Results, g: GameRecord): void {
+  const outcome = outcomeOf(g);
+  addTo(r, outcome);
+  const rating = opponentOf(g).rating;
+  if (rating) {
+    r.oppRatingSum += rating;
+    r.oppRated++;
+    r.ratedNet += outcome === 'win' ? 1 : outcome === 'loss' ? -1 : 0;
+  }
+}
+
+/** Average opponent rating, or undefined without rated opponents. */
+export const averageOpponent = (r: Results): number | undefined =>
+  r.oppRated ? Math.round(r.oppRatingSum / r.oppRated) : undefined;
+
+/**
+ * Performance rating: the average opponent plus 400 × (wins − losses) / games (the usual
+ * linear estimate), counted over the games with a rated opponent. Undefined below 3 such games.
+ */
+export function performanceRating(r: Results): number | undefined {
+  if (r.oppRated < 3) return undefined;
+  return Math.round((r.oppRatingSum + 400 * r.ratedNet) / r.oppRated);
+}
+
+export interface Overview {
+  white: Results;
+  black: Results;
+  all: Results;
+}
+
+export function overview(games: readonly GameRecord[]): Overview {
+  const o: Overview = { white: emptyResults(), black: emptyResults(), all: emptyResults() };
+  for (const g of games) {
+    addGame(o[g.myColor], g);
+    addGame(o.all, g);
+  }
+  return o;
+}
+
+export interface VariationStats extends Results {
+  variation: string;
+}
+
+export interface FamilyStats extends Results {
+  family: string;
+  /** Most played first. */
+  variations: VariationStats[];
+}
+
+/** Your results per opening family and variation, per colour, most played first. */
+export function openingStats(
+  games: readonly GameRecord[],
+  nameOf: (g: GameRecord) => { family: string; variation: string },
+): Record<Side, FamilyStats[]> {
+  const out = { white: new Map<string, FamilyStats>(), black: new Map<string, FamilyStats>() };
+  for (const g of games) {
+    const { family, variation } = nameOf(g);
+    const fams = out[g.myColor];
+    let f = fams.get(family);
+    if (!f) fams.set(family, (f = { ...emptyResults(), family, variations: [] }));
+    addGame(f, g);
+    let v = f.variations.find((x) => x.variation === variation);
+    if (!v) f.variations.push((v = { ...emptyResults(), variation }));
+    addGame(v, g);
+  }
+  const sorted = (m: Map<string, FamilyStats>) =>
+    [...m.values()]
+      .map((f) => ({ ...f, variations: f.variations.sort((a, b) => b.games - a.games) }))
+      .sort((a, b) => b.games - a.games || a.family.localeCompare(b.family));
+  return { white: sorted(out.white), black: sorted(out.black) };
+}
+
+export interface EventStats extends Results {
+  event: string;
+  /** First and last game (ISO). */
+  from: string;
+  to: string;
+  /** The event's games in the order played (by round on the same day). */
+  records: GameRecord[];
+}
+
+export const NO_EVENT = 'Other games';
+
+/** Over-the-board games grouped by event, the latest event first. */
+export function groupEvents(games: readonly GameRecord[]): EventStats[] {
+  const byEvent = new Map<string, EventStats>();
+  for (const g of games) {
+    const name = g.event ?? NO_EVENT;
+    let e = byEvent.get(name);
+    if (!e) byEvent.set(name, (e = { ...emptyResults(), event: name, from: g.playedAt, to: g.playedAt, records: [] }));
+    addGame(e, g);
+    e.records.push(g);
+    if (g.playedAt < e.from) e.from = g.playedAt;
+    if (g.playedAt > e.to) e.to = g.playedAt;
+  }
+  const round = (g: GameRecord) => parseFloat(g.round ?? '') || 0;
+  for (const e of byEvent.values()) {
+    e.records.sort((a, b) => a.playedAt.localeCompare(b.playedAt) || round(a) - round(b));
+  }
+  return [...byEvent.values()].sort(
+    (a, b) => Number(a.event === NO_EVENT) - Number(b.event === NO_EVENT) || b.to.localeCompare(a.to),
+  );
 }

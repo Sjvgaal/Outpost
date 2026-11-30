@@ -73,7 +73,7 @@ test('download games from Lichess and Chess.com and compare them with the repert
   await mockSites(page);
   await repertoire(page);
 
-  await page.goto('/#/games');
+  await page.goto('/#/settings/accounts');
   await page.getByTestId('add-username').fill('MeOnLichess');
   await page.getByTestId('add-account').click();
   await page.getByTestId('add-site').selectOption('chesscom');
@@ -85,6 +85,11 @@ test('download games from Lichess and Chess.com and compare them with the repert
   await expect(lichess.getByTestId('account-status')).toContainText('3 games');
   await expect(chesscom.getByTestId('account-status')).toContainText('1 game ·');
   await expect(lichess).toContainText('not logged in');
+  // A second sync only adds what is new.
+  await lichess.getByTestId('sync').click();
+  await expect(lichess.getByTestId('account-status')).toContainText('3 games');
+
+  await page.goto('/#/games');
 
   // 4 games as White reach 1.d4: +2 =1 −1 → 63%.
   const summary = page.getByTestId('report-summary');
@@ -102,10 +107,6 @@ test('download games from Lichess and Chess.com and compare them with the repert
   await expect(page.getByTestId('analyse-mode')).toBeVisible();
   await expect(page.getByTestId('move-tree')).toContainText('1... d5 2. Nf3 c5');
   await page.getByTestId('close-focus').click();
-
-  // A second sync only adds what is new.
-  await lichess.getByTestId('sync').click();
-  await expect(lichess.getByTestId('account-status')).toContainText('3 games');
 
   // The course page shows your results per move, and 2...c5 as a move you met but did not prepare.
   await page.getByTestId('deviations-opponent').getByRole('link', { name: 'Open' }).first().click();
@@ -151,7 +152,7 @@ test('log in with Lichess (PKCE) for faster downloads', async ({ page, baseURL }
     ),
   );
 
-  await page.goto('/#/games');
+  await page.goto('/#/settings/accounts');
   await page.getByTestId('add-username').fill('MeOnLichess');
   await page.getByTestId('add-account').click();
   const lichess = page.locator('[data-testid="account"][data-site="lichess"]');
@@ -159,7 +160,7 @@ test('log in with Lichess (PKCE) for faster downloads', async ({ page, baseURL }
   await expect(lichess.getByTestId('account-status')).toContainText('Lichess answered 401');
 
   await lichess.getByTestId('lichess-login').click();
-  await expect(page).toHaveURL(/#\/games$/);
+  await expect(page).toHaveURL(/#\/settings\/accounts$/);
   await expect(lichess).toContainText('logged in');
   await expect(lichess.getByTestId('account-status')).toContainText('3 games');
   await expect(page.locator('[data-testid="account"]')).toHaveCount(1);
@@ -172,12 +173,16 @@ test.describe('period filter', () => {
     test.setTimeout(60_000);
     await mockSites(page);
     await repertoire(page);
-    await page.goto('/#/games');
+    await page.goto('/#/settings/accounts');
     await page.getByTestId('add-username').fill('MeOnLichess');
     await page.getByTestId('add-account').click();
     await page.getByTestId('add-site').selectOption('chesscom');
     await page.getByTestId('add-username').fill('MeOnChessCom');
     await page.getByTestId('add-account').click();
+    await expect(
+      page.locator('[data-testid="account"][data-site="lichess"]').getByTestId('account-status'),
+    ).toContainText('3 games');
+    await page.goto('/#/games');
     const summary = page.getByTestId('report-summary');
     await expect(summary).toContainText(/4\s*games in this repertoire/);
 
@@ -225,7 +230,7 @@ test.describe('phase 5: PGN games, viewer, date limit', () => {
     test.setTimeout(60_000);
     await mockSites(page);
     await repertoire(page);
-    await page.goto('/#/games');
+    await page.goto('/#/settings/accounts');
     await page.getByTestId('import-pgn-games').click();
     await page.getByTestId('pgn-games-text').fill(PGN);
     await expect(page.getByTestId('pgn-games-me')).toHaveValue('Me Myself');
@@ -233,6 +238,7 @@ test.describe('phase 5: PGN games, viewer, date limit', () => {
     const pgnCard = page.locator('[data-testid="account"][data-site="pgn"]');
     await expect(pgnCard.getByTestId('account-status')).toContainText('2 games');
     await expect(pgnCard.getByTestId('sync')).toHaveCount(0);
+    await page.goto('/#/games');
     await expect(page.getByTestId('report-summary')).toContainText(/2\s*games in this repertoire/);
 
     // The 2...c5 game opens in the viewer where it left the book.
@@ -270,7 +276,7 @@ test.describe('phase 5: PGN games, viewer, date limit', () => {
         .join('\n');
       return r.fulfill({ status: 200, headers: { 'content-type': 'application/x-ndjson' }, body: body + '\n' });
     });
-    await page.goto('/#/games');
+    await page.goto('/#/settings/accounts');
     await page.getByTestId('add-username').fill('MeOnLichess');
     // g1..g3 were created on 21 Sep 2026 between 18:53 and 18:57 UTC; from 20:56 local = 18:56 UTC only g3 is newer.
     await page.getByTestId('add-since').fill('2026-09-21');
