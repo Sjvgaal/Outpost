@@ -282,6 +282,8 @@ The home page lists your courses. **New course** asks for a title, the side you 
 root line (for example `1.d4`, or empty for the start position). You can also **Import course**
 (`.outpost.json`, older `.chessrep.json` too) or **Import PGN** as a new course. A course's
 ⋯ menu has rename, change cover, duplicate, export (`.outpost.json` or PGN) and delete.
+**Duplicate without notes** makes a copy with only the moves (main moves and tags included) and
+no notes or saved analyses, for writing your own notes on the same repertoire.
 
 To turn a chess book you own (EPUB) into a course, there is a converter for developers:
 `npx tsx scripts/epub-to-course.ts` in `frontend/` (see [CLAUDE.md](../CLAUDE.md)).
@@ -347,11 +349,21 @@ to bottom:
   whether you or your opponent left it.
 - **Over the board**: your tournament games grouped by event, with your score (3½ / 5) and
   performance rating. **Import PGN** adds a tournament's games ("These are over-the-board games"
-  is ticked by default); **+ OTB game** enters one by hand: play or type the moves and fill in
-  opponent, ratings, result, event and round. A game entered by mistake can be removed (✕).
+  is ticked by default); **+ OTB game** enters one by hand: first the moves on a big board (play
+  them, or type or paste them; *Flip* turns the board), then **Next** for opponent, ratings,
+  result, date, event and round. A game entered by mistake can be removed (✕).
   Under Settings → Game accounts, a PGN account can be switched between online and OTB.
 - **Games**: all games, newest first. Open one to step through it and write notes per position;
   **Copy my note into the course** adds it to the course's note.
+
+### Analysis board
+
+**Analysis board** on the main screen is a free board: a move tree with variations, the engine,
+the Lichess explorer, and **your games**: in every position, how many of your games reached it,
+your score, and the moves you played or met there, as the side at the bottom of the board (flip
+it for the other colour). Click one of those moves to play it. The analysis stays while you visit
+other pages; **New analysis** starts again. **Save as OTB game** saves the line through the
+current move as an over-the-board game: the details dialog opens with the moves filled in.
 
 ### Opening tree
 

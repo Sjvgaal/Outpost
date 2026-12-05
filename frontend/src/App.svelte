@@ -8,6 +8,7 @@
   import Search from './routes/Search.svelte';
   import Settings from './routes/Settings.svelte';
   import Tree from './routes/Tree.svelte';
+  import Analysis from './routes/Analysis.svelte';
   import { finishLichessLogin } from './games/accounts';
   import Login from './routes/Login.svelte';
   import { sync } from './storage';
@@ -68,6 +69,8 @@
   <Games />
 {:else if router.route.name === 'settings'}
   <Settings section={router.route.section} />
+{:else if router.route.name === 'analysis'}
+  <Analysis />
 {:else if router.route.name === 'tree'}
   <Tree source={router.route.source} color={router.route.color} path={router.route.path} />
 {:else}

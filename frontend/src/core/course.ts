@@ -418,6 +418,24 @@ export function duplicateCourse(course: Course, title = `${course.title} (copy)`
   return copy;
 }
 
+/**
+ * A copy with the moves only: every position and move note removed, and the saved analyses
+ * (which hold text too). Moves, main moves, tags and the cover stay, so you can write your
+ * own notes on the same repertoire.
+ */
+export function duplicateWithoutNotes(course: Course, title = `${course.title} (moves only)`): Course {
+  const copy = duplicateCourse(course, title);
+  for (const [key, p] of Object.entries(copy.positions)) {
+    if (p.tags.length) copy.positions[key] = { ...p, note: '', updatedAt: copy.updatedAt };
+    else delete copy.positions[key];
+  }
+  for (const edges of Object.values(copy.edges)) {
+    for (const e of edges) e.note = '';
+  }
+  copy.analyses = [];
+  return copy;
+}
+
 export interface ResolvedPath {
   /**
    * The moves followed from the root: book edges, or transposition edges (legal

@@ -167,8 +167,13 @@ function readComment(raw: string, defaultTarget: 'edge' | 'position'): ParsedCom
     );
     return '';
   });
-  // Drop engine/clock/arrow commands from foreign PGNs; keep the prose.
-  text = parseComment(text).text.trim();
+  // Drop engine/clock/arrow commands from foreign PGNs; keep the prose. chessops knows
+  // %clk, %eval, %cal and %csl; others (ChessBase's %evp evaluation graph, %emt, %mdl, …)
+  // would otherwise end up as numbers in a note.
+  text = parseComment(text)
+    .text.replace(/\[%[a-z]\w*(?:\s[^\]]*)?\]/gi, ' ')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
   return { target, text, tags };
 }
 

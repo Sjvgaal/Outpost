@@ -13,6 +13,7 @@ import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
+from starlette.middleware.gzip import GZipMiddleware
 
 from .auth import (
     COOKIE,
@@ -139,6 +140,11 @@ def create_app(
         downloader.start()
     throttle = LoginThrottle()
     signups = LoginThrottle(limit=settings.signups_per_minute)
+
+    # Compress responses: a big course comes back whole after every synced edit (1.6 MB of
+    # JSON for a 6,600-move course, ~200 KB gzipped), and games reach devices 2,000 at a time.
+    # `tailscale serve` does not compress, so the app does it itself.
+    app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
 
     @app.middleware("http")
     async def isolation_headers(request: Request, call_next):

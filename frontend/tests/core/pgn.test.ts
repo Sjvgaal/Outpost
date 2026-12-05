@@ -64,6 +64,17 @@ describe('PGN import', () => {
     expect(getPosition(course, keyAfterSan(rootKey(course), 'e4'))?.note).toBe('Best by test.');
   });
 
+  it('drops commands it does not know, e.g. the ChessBase evaluation graph', () => {
+    const { course } = courseFromPgn(
+      '{[%evp 0,15,19,31]} 1. d4 {[%evp 0,1,9,-2] A quiet developing move. [%emt 0:00:05]} Nf6 {[%cal Rb5c7,Rf4c7] Black aims for e5. [%mdl 8192]} *',
+    );
+    const root = rootKey(course);
+    // The start position's comment was only a graph: no note at all.
+    expect(course.positions[root]).toBeUndefined();
+    expect(getPosition(course, keyAfterSan(root, 'd4'))?.note).toBe('A quiet developing move.');
+    expect(getPosition(course, keyAfterSan(root, 'd4 Nf6'))?.note).toBe('Black aims for e5.');
+  });
+
   it('merges into an existing course without duplicating notes', () => {
     const { course } = courseFromPgn(NESTED);
     const before = structuredClone(contentOf(course));

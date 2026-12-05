@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { Chessground } from 'chessground';
-  import { renderResized, updateBounds } from 'chessground/render';
+  import { renderResized } from 'chessground/render';
   import { renderResized as renderAutoPiecesResized } from 'chessground/autoPieces';
   import type { Api } from 'chessground/api';
   import type { Config } from 'chessground/config';
@@ -94,10 +94,14 @@
     const cfg = config();
     if (!cg) {
       cg = Chessground(el, { ...cfg, drawable: { ...cfg.drawable, autoShapes: shapes } });
+      layoutBounds(cg);
       applied = sig;
-      settle(); // it may have been created mid-animation
+      settle(); // chessground sized its frame with transforms included: maybe mid-animation
     } else if (sig !== applied) {
+      const flipped = cfg.orientation !== cg.state.orientation;
       cg.set(cfg);
+      layoutBounds(cg); // flipping rebuilds chessground's DOM state, and its measurements
+      if (flipped) fit();
       applied = sig;
     }
   });
@@ -112,42 +116,90 @@
   onDestroy(() => cg?.destroy());
 
   /**
-   * chessground measures the board with getBoundingClientRect, transforms
-   * included, whenever its frame resizes. Rows resize *while* Svelte animates
-   * them (explorer stats arrive and the list reorders with a scaling `flip`),
-   * so a board could be measured mid-animation and keep a grid that is a few
-   * pixels too small or large: pieces visibly off their squares. So after any
-   * resize (and when an overlay finishes opening) wait until no animation runs
-   * on this board's ancestors, then fit it again. Fitting only moves the
-   * container, squares and pieces; it never rebuilds the board's DOM (that
-   * would swallow a tap in progress).
+   * Pieces off their squares. chessground measures the board with getBoundingClientRect,
+   * which includes CSS transforms: on creation, when its frame resizes, and at the next
+   * redraw after any scroll anywhere on the page (it then forgets its measurements). Rows
+   * animate with transforms all the time (they fly in, and reorder with a scaling
+   * `animate:flip` when explorer stats arrive), so a board measured mid-animation placed its
+   * pieces for the scaled size and kept them there, since nothing resized afterwards.
+   *
+   * So the board's size always comes from its layout size, which transforms never change:
+   * chessground's measurements are replaced by `layoutBounds`, and `fit` sizes the board from
+   * the layout after every resize. Neither needs to wait for animations to end. Fitting only
+   * moves the container, squares and pieces; it never rebuilds the board's DOM (that would
+   * swallow a tap in progress).
+   */
+
+  /** The element's layout size (px), unaffected by transforms on its ancestors. */
+  function layoutSize(node: HTMLElement): { width: number; height: number } | undefined {
+    const cs = getComputedStyle(node);
+    const width = parseFloat(cs.width);
+    const height = parseFloat(cs.height);
+    return width > 0 && height > 0 ? { width, height } : undefined;
+  }
+
+  /** The drawn board's size for a frame, as chessground computes it: whole device pixels per 8 squares. */
+  function gridSize(frame: { width: number; height: number }) {
+    const dpr = window.devicePixelRatio || 1;
+    const width = (Math.floor((frame.width * dpr) / 8) * 8) / dpr;
+    return { width, height: width * (frame.height / frame.width) };
+  }
+
+  type Bounds = Api['state']['dom']['bounds'] & { layout?: true };
+
+  /**
+   * Replace chessground's measurements (pieces, arrows, and where a tap lands) with the
+   * layout size at the board's on-screen position. Outside animations this is what
+   * chessground measured itself; during one, pieces still land on their squares.
+   */
+  function layoutBounds(api: Api) {
+    const dom = api.state.dom;
+    if ((dom.bounds as Bounds).layout) return;
+    let cached: DOMRectReadOnly | undefined;
+    const bounds = (() => {
+      if (!cached) {
+        const rect = dom.elements.board.getBoundingClientRect();
+        const frame = layoutSize(dom.elements.wrap);
+        const grid = frame && gridSize(frame);
+        cached = grid ? new DOMRectReadOnly(rect.left, rect.top, grid.width, grid.height) : rect;
+      }
+      return cached;
+    }) as Bounds;
+    bounds.clear = () => (cached = undefined);
+    bounds.layout = true;
+    dom.bounds = bounds;
+  }
+
+  /**
+   * After a resize, on creation, and when an overlay finishes opening: fit two frames later.
+   * chessground handles resizes itself (sizing the board with transforms included) in the
+   * resize-observer step that follows a frame's animation callbacks, and its observer also
+   * reports once right after the board is created. Fitting a frame after that makes the
+   * layout size the last word.
    */
   let settling = false;
   function settle() {
-    if (settling || !el) return;
+    if (settling) return;
     settling = true;
-    requestAnimationFrame(async () => {
-      for (let i = 0; i < 4 && el; i++) {
-        const host = el;
-        const running = document.getAnimations().filter((a) => {
-          const target = (a.effect as KeyframeEffect | null)?.target;
-          return a.playState !== 'finished' && target instanceof Element && target !== host && target.contains(host);
-        });
-        if (!running.length) break;
-        await Promise.race([
-          Promise.allSettled(running.map((a) => a.finished)),
-          new Promise((r) => setTimeout(r, 1500)),
-        ]);
-      }
-      settling = false;
-      fit();
-    });
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        settling = false;
+        fit();
+      }),
+    );
   }
 
   function fit() {
-    if (!cg) return;
+    if (!cg || !el) return;
     const state = cg.state;
-    updateBounds(state);
+    layoutBounds(cg);
+    const frame = layoutSize(state.dom.elements.wrap);
+    if (!frame) return; // not laid out (hidden)
+    const grid = gridSize(frame);
+    const container = state.dom.elements.container;
+    container.style.width = `${grid.width}px`;
+    container.style.height = `${grid.height}px`;
+    state.dom.bounds.clear();
     renderResized(state);
     if (state.dom.elements.autoPieces) renderAutoPiecesResized(state);
     state.dom.redraw();

@@ -125,3 +125,33 @@ test('a board resized during a scaling animation ends up aligned', async ({ page
   await page.waitForTimeout(1200);
   expect(await worstPieceOffset(page)).toBeLessThan(2);
 });
+
+test('a board redrawn after a scroll during a scaling animation keeps its pieces on their squares', async ({
+  page,
+}) => {
+  // chessground forgets its measurements on any scroll and re-measures at the next redraw,
+  // with getBoundingClientRect (transforms included). A scroll (the note story pinning a
+  // row's notes, or the user) during a row's scaling `animate:flip`, followed by any redraw
+  // (an arrow, a move), placed the pieces for the scaled size, and nothing corrected it.
+  await newCourse(page, 'Scroll', '1.d4');
+  await play(newMoveRow(page).getByTestId('row-board'), ['d7d5', 'g1f3']);
+  await newMoveRow(page).getByTestId('add-line').click();
+  const d5 = row(page, 'd5');
+  await expect(d5.locator('cg-board piece').first()).toBeAttached();
+  await expect(d5.locator('cg-shapes line, cg-container svg line').first()).toBeAttached(); // the 2.Nf3 arrow
+  await d5.evaluate((el) => {
+    const wrap = el.closest('.row-wrap') as HTMLElement;
+    wrap.style.transformOrigin = 'top left';
+    wrap.style.transform = 'scale(0.85)'; // as mid-animation
+    document.dispatchEvent(new Event('scroll'));
+  });
+  // A redraw while scaled: hide the arrows.
+  await page.locator('summary[aria-label="Settings"]').click();
+  await page.getByText('Show arrows for prepared replies').click();
+  await page.waitForTimeout(300);
+  await d5.evaluate((el) => {
+    (el.closest('.row-wrap') as HTMLElement).style.transform = ''; // the animation ends
+  });
+  await page.waitForTimeout(600);
+  expect(await worstPieceOffset(page)).toBeLessThan(2);
+});

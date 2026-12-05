@@ -37,7 +37,7 @@ Out of scope: any tool that scrapes or exports Chessable / Chess.com courses. Th
 
 - A responsive grid of **course tiles**. A tile shows: a cover (the default is a rendered board of the course's root position; the user can upload an image instead), the title, the side (White/Black), the number of positions, and when it was last studied.
 - Buttons: **New course**, **Import course** (`.outpost.json`; older `.chessrep.json` exports too), **Import PGN as new course**.
-- Tile menu: rename, change cover, duplicate, export, delete (with confirmation).
+- Tile menu: rename, change cover, duplicate, duplicate without notes (moves, main moves and tags; no notes or saved analyses), export, delete (with confirmation).
 - The New course dialog asks for the title, the side, and the root line (e.g. `1.d4`, or empty for the start position). The root line can be typed as SAN or played on a board.
 
 ### 3.2 Course page (the core)
@@ -127,6 +127,10 @@ When a row leaves the book (or at any time, from the row toolbar or the anchor b
 - Accounts are managed in **Settings → Game accounts** (§3.7), not on this page. The page, top to bottom: filters (Online / OTB / All, speeds and "rated only" for online games, period), **how you score** (as White, as Black, overall: score, W/D/L, average opponent, performance rating), **your openings**, the repertoire check, **over the board** (events), and the list of all games (opening filter from the openings table).
 - **Opening names**: by position from the Lichess opening list (CC0, bundled), deepest named position wins; family = name before ":", variation = first part after it. After 1.d4 and quiet first moves the family is **Black's setup** (KID, Grünfeld, Benoni, QGD, Slav, Semi-Slav, Nimzo, Bogo, QID, Dutch, QGA, …) whatever White's move order (book names there follow White's order and are vague, e.g. "Indian Defense" in Keep-it-simple 1.d4 lines); the variation is the book variation when the book agrees with the setup, else White's system (London, Catalan, fianchetto, Torre, Colle, main lines with c4).
 - **Over-the-board games**: PGN accounts flagged `otb`. PGN import has "These are over-the-board games" (on by default); games can be entered by hand (moves played or typed, opponent, ratings, result, event, round, date), stored as the same record a PGN import of that game would give. Events group OTB games with score and performance rating. One imported or entered game can be removed (the server keeps a tombstone so other devices drop it too).
+
+### 3.9 Analysis board
+- `#/analysis`, from the library. Analyse mode (§3.3) without a course: move tree, engine, explorer, an analysis note per node, and **your games** at each position (games, score, moves with results; from your opening tree for the side at the bottom, with the My games filters). Kept in memory while away from the page; "New analysis" resets. **Save as OTB game** opens the OTB dialog on its details step with the line through the current move.
+- The OTB dialog has two steps: the moves on a large board (played, typed or pasted; flip), then the details.
 
 ### 3.8 Opening tree
 - `#/tree/me/<color>/<path>`, `#/tree/course/<id>/<path>` (path from the course root), `#/tree/player/<accountId>/<color>/<path>`; `#/tree` opens the last one (pref `treeLast`). Entry points: library ("Opening tree"), course page ("Tree", at the current anchor), My games.

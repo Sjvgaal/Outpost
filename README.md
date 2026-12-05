@@ -26,6 +26,8 @@ move order (a transposition). Notes belong to positions, not to move orders.
   over-the-board games by hand. See your score with White and Black and per opening and
   variation (1.d4 games named by Black's setup: King's Indian, Grünfeld, QGD, …), your results
   per tournament with a performance rating, and where each game left your repertoire.
+- **Analysis board**: engine, explorer and your own results in every position; save a line
+  as an over-the-board game.
 - **Opening tree**: your games, a course (with your results and Lichess popularity), or any
   other Lichess or Chess.com player as an explorer-style tree.
 - **Idea notes**: standalone notes such as "Minority attack", linked from any note with

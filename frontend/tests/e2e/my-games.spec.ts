@@ -87,10 +87,14 @@ test('My games: scores per colour and opening, over-the-board events, games ente
   // A game entered by hand: typed moves, a new event.
   await page.getByTestId('add-otb-game').click();
   const dialog = page.getByTestId('otb-dialog');
-  await expect(dialog.getByTestId('otb-me')).toHaveValue('Me Myself');
+  await expect(dialog.getByTestId('otb-next')).toBeDisabled();
   await dialog.getByTestId('otb-typed').fill('1. e4 c5 2. Nf3 d6');
   await dialog.getByTestId('otb-use-typed').click();
   await expect(dialog.getByTestId('otb-line')).toHaveText('1. e4 c5 2. Nf3 d6');
+  // Step 2: the details.
+  await dialog.getByTestId('otb-next').click();
+  await expect(dialog.getByTestId('otb-summary')).toContainText('4 moves: 1. e4 c5 2. Nf3 d6');
+  await expect(dialog.getByTestId('otb-me')).toHaveValue('Me Myself');
   await dialog.getByTestId('otb-color').selectOption('black');
   await dialog.getByTestId('otb-opponent').fill('Hand Entered');
   await dialog.getByTestId('otb-opp-rating').fill('1700');

@@ -7,12 +7,21 @@
   import { storage, sync, type CourseSummary } from '../storage';
   import SyncBadge from '../components/SyncBadge.svelte';
   import AccountMenu from '../components/AccountMenu.svelte';
-  import { duplicateCourse } from '../core/course';
+  import { duplicateCourse, duplicateWithoutNotes } from '../core/course';
   import { courseFileName, parseCourseFile, serializeCourse } from '../core/course-file';
   import { courseFromPgn, exportPgn } from '../core/pgn';
   import type { Course, Side } from '../core/types';
   import { downloadText, imageToDataUrl, pickFile } from '../lib/files';
-  import { courseHref, gamesHref, ideasHref, router, searchHref, settingsHref, treeHref } from '../lib/router.svelte';
+  import {
+    courseHref,
+    gamesHref,
+    ideasHref,
+    router,
+    searchHref,
+    settingsHref,
+    treeHref,
+    analysisHref,
+  } from '../lib/router.svelte';
   import { toasts } from '../lib/toast.svelte';
   import { ms } from '../lib/motion';
 
@@ -124,6 +133,13 @@
       case 'duplicate':
         await withCourse(s.id, (c) => save(duplicateCourse(c)));
         break;
+      case 'duplicate-moves':
+        await withCourse(s.id, async (c) => {
+          const copy = duplicateWithoutNotes(c);
+          await save(copy);
+          toasts.show(`Made “${copy.title}”: the moves and tags, without notes`);
+        });
+        break;
       case 'export':
         await withCourse(s.id, (c) => downloadText(courseFileName(c), serializeCourse(c)));
         break;
@@ -180,6 +196,7 @@
     <button onclick={importCourse} data-testid="import-course">Import course</button>
     <button onclick={pickPgn}>Import PGN</button>
     <a class="button" href={gamesHref()} data-testid="my-games">My games</a>
+    <a class="button" href={analysisHref()} data-testid="analysis-link">Analysis board</a>
     <a class="button" href={treeHref()} data-testid="tree-link">Opening tree</a>
     <a class="button" href={ideasHref()} data-testid="ideas-link">Ideas</a>
     <a class="button icon" href={searchHref()} aria-label="Search notes" title="Search notes" data-testid="search-link">

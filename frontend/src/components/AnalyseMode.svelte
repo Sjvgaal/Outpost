@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { Key } from 'chessground/types';
+  import type { Snippet } from 'svelte';
   import Board from './Board.svelte';
+  import ResultBar from './ResultBar.svelte';
   import EngineLines from './EngineLines.svelte';
   import MoveTree from './MoveTree.svelte';
   import NoteEditor from './NoteEditor.svelte';
@@ -20,7 +22,10 @@
     type AnalysisTree,
     type TreeNode,
   } from '../core/analysis-tree';
-  import { addLine, lichessAnalysisUrl, newId, nowIso, setPositionNote } from '../core/course';
+  import { addLine, DEFAULT_COURSE_SETTINGS, lichessAnalysisUrl, newId, nowIso, setPositionNote } from '../core/course';
+  import { scorePct } from '../core/games';
+  import { treeMoves, type GameTree } from '../core/tree';
+  import type { Side } from '../core/types';
   import { positionFromFen } from '../core/fen-key';
   import { formatSanLine, plyOf } from '../core/moves';
   import type { Analysis as SavedAnalysis } from '../core/types';
@@ -29,7 +34,8 @@
   import type { ExplorerData } from '../core/explorer';
 
   interface Props {
-    session: CourseSession;
+    /** The course this analysis belongs to; without one it is a free analysis board. */
+    session?: CourseSession;
     /** Start position: the last book position (full FEN). Ignored when `saved` is given. */
     startFen: string;
     /** Moves to preload from the start (e.g. the out-of-book moves played on a row). */
@@ -39,14 +45,33 @@
     orientation: 'white' | 'black';
     /** Optional PGN tree to start from (e.g. a finished game). */
     pgn?: string;
+    /** Open a `pgn` at the end of its main line instead of at the start. */
+    openAtEnd?: boolean;
+    /** Your games' opening trees per colour: your results here, as the side at the bottom. */
+    myTrees?: Partial<Record<Side, GameTree>>;
+    /** Extra actions, given the line through the current move to its end (SAN, from the start) and the side at the bottom. */
+    extra?: Snippet<[{ line: string[]; side: Side }]>;
+    /** The analysis as PGN after every change (to keep it while the page is away). */
+    onchange?: (pgn: string) => void;
   }
-  let { session, startFen, line = [], saved, orientation: initialOrientation, pgn }: Props = $props();
+  let {
+    session,
+    startFen,
+    line = [],
+    saved,
+    orientation: initialOrientation,
+    pgn,
+    openAtEnd = false,
+    myTrees,
+    extra,
+    onchange,
+  }: Props = $props();
 
   // ---------------------------------------------------------------- tree
   function initTree(): { tree: AnalysisTree; current: TreeNode } {
     if (saved || pgn) {
       const t = fromPgn(saved?.pgn ?? pgn!);
-      return { tree: t, current: pgn ? t.root : mainlineEnd(t.root) };
+      return { tree: t, current: pgn && !openAtEnd ? t.root : mainlineEnd(t.root) };
     }
     const t = createTree(startFen);
     return { tree: t, current: addTreeLine(t, t.root, line) };
@@ -62,7 +87,10 @@
   let engineOn = $state(true);
   const orientation = $derived(flipped ? (initialOrientation === 'white' ? 'black' : 'white') : initialOrientation);
 
-  const changed = () => version++;
+  function changed() {
+    version++;
+    onchange?.(toPgn(tree));
+  }
   const select = (n: TreeNode) => (current = n);
 
   const pos = $derived(positionFromFen(current.fen));
@@ -145,7 +173,7 @@
   let explorerData = $state<{ key: string; data: ExplorerData | undefined }>();
   $effect(() => {
     const key = current.key;
-    const settings = $state.snapshot(session.course.settings);
+    const settings = session ? $state.snapshot(session.course.settings) : DEFAULT_COURSE_SETTINGS;
     let cancelled = false;
     explorerData = { key, data: explorer.peek(key, settings) };
     void explorer.get(key, settings).then((data) => !cancelled && (explorerData = { key, data }));
@@ -157,18 +185,35 @@
 
   // ---------------------------------------------------------------- course
   const inBook = $derived.by(() => {
+    if (!session) return false;
     void session.rev;
     return session.book.has(current.key);
   });
   const positionNote = $derived.by(() => {
+    if (!session) return '';
     void session.rev;
     return session.course.positions[current.key]?.note ?? '';
   });
   /** Moves from the analysis root to the current node. */
   const selectedLine = $derived(pathOf(current).slice(1));
-  const canAddLine = $derived(session.book.has(tree.root.key) && selectedLine.length > 0);
+  const canAddLine = $derived(!!session?.book.has(tree.root.key) && selectedLine.length > 0);
+  /** The line through the current move to the end of its branch, from the start (SAN). */
+  const lineToEnd = $derived.by(() => {
+    void version;
+    return pathOf(mainlineEnd(current))
+      .slice(1)
+      .map((n) => n.san!);
+  });
+
+  // ---------------------------------------------------------------- your games
+  /** Your results here, as the side at the bottom of the board. */
+  const mySide = $derived<Side>(orientation);
+  const myTree = $derived(myTrees?.[mySide]);
+  const myHere = $derived(myTree?.get(current.key));
+  const myMoves = $derived(myTree ? treeMoves(myTree, current.key) : []);
 
   function addToCourse() {
+    if (!session) return;
     const ucis = selectedLine.map((n) => n.uci!);
     const results = session.mutate((c) => addLine(c, tree.root.key, ucis));
     const n = results.filter((r) => r.created).length;
@@ -184,6 +229,7 @@
   }
 
   function save() {
+    if (!session) return;
     const ts = nowIso();
     const pgnText = toPgn(tree, { Event: record?.title ?? defaultTitle() });
     if (record) {
@@ -280,13 +326,44 @@
         <NoteEditor
           label="Position note (course)"
           value={positionNote}
-          onsave={(t) => session.mutate((c) => setPositionNote(c, current.key, t))}
+          onsave={(t) => session?.mutate((c) => setPositionNote(c, current.key, t))}
           testid="analyse-position-note"
         />
       {:else}
         <NoteEditor label="Analysis note" value={current.comment} onsave={setComment} testid="analyse-node-note" />
       {/if}
     </section>
+
+    {#if myTree}
+      <section data-testid="analyse-mine">
+        <h3>
+          Your games as {mySide}
+          <span class="muted">
+            · {myHere
+              ? `${myHere.games.toLocaleString()} ${myHere.games === 1 ? 'game' : 'games'} · score ${scorePct(myHere)}%`
+              : 'none reached this position'}
+          </span>
+        </h3>
+        {#if myHere}
+          <ResultBar tally={myHere} labels />
+          {#if myMoves.length}
+            <table class="explorer mine-table">
+              <tbody>
+                {#each myMoves.slice(0, 8) as m (m.uci)}
+                  <tr data-testid="analyse-mine-move" data-san={m.san}>
+                    <td><button class="small mvbtn" onclick={() => playUcis([m.uci])}>{m.san}</button></td>
+                    <td>{pct(m.games, myHere.games)}</td>
+                    <td class="muted">{m.games.toLocaleString()}</td>
+                    <td class="bar"><ResultBar tally={m} /></td>
+                    <td>{scorePct(m)}%</td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          {/if}
+        {/if}
+      </section>
+    {/if}
 
     {#if explorerNow && explorerNow.total > 0}
       <section>
@@ -307,10 +384,13 @@
     {/if}
 
     <div class="actions">
-      <button onclick={addToCourse} disabled={!canAddLine} data-testid="analyse-add-line">Add line to course</button>
-      <button class="primary" onclick={save} data-testid="analyse-save">
-        {record ? 'Save changes' : 'Save analysis'}
-      </button>
+      {#if session}
+        <button onclick={addToCourse} disabled={!canAddLine} data-testid="analyse-add-line">Add line to course</button>
+        <button class="primary" onclick={save} data-testid="analyse-save">
+          {record ? 'Save changes' : 'Save analysis'}
+        </button>
+      {/if}
+      {@render extra?.({ line: lineToEnd, side: mySide })}
       <a class="button" href={lichessAnalysisUrl(current.key)} target="_blank" rel="noopener">Open in Lichess ↗</a>
     </div>
   </div>
@@ -395,5 +475,11 @@
   }
   .mvbtn {
     min-width: 3.5rem;
+  }
+  .explorer .bar {
+    width: 8rem;
+  }
+  .mine-table {
+    width: auto;
   }
 </style>

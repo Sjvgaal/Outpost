@@ -151,6 +151,23 @@ def test_serves_the_spa_with_isolation_headers(make_client, tmp_path):
     assert json.loads(c.get("/api/health").text)["app"] == "outpost"
 
 
+def test_big_responses_are_compressed_and_keep_their_headers(client):
+    big = {
+        **COURSE,
+        "positions": {
+            f"K{i}": {"note": f"Plans and ideas number {i}.", "tags": [], "updatedAt": ""} for i in range(2000)
+        },
+    }
+    client.put("/api/courses/c1", json={"course": big, "ts": 1000})
+    r = client.get("/api/courses/c1", headers={"Accept-Encoding": "gzip"})
+    assert r.headers["content-encoding"] == "gzip"
+    assert r.json()["course"]["positions"]["K1999"]["note"] == "Plans and ideas number 1999."
+    assert r.headers["cross-origin-embedder-policy"] == "require-corp"
+    assert int(r.headers["content-length"]) < len(r.content) / 5
+    # Small answers are not worth it.
+    assert "content-encoding" not in client.get("/api/health", headers={"Accept-Encoding": "gzip"}).headers
+
+
 def test_secrets_can_come_from_files(tmp_path, monkeypatch):
     from app.config import load_settings
 

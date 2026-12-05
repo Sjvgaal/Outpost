@@ -116,6 +116,31 @@ test('a transposition shows the same notes with a "transposed" badge', async ({ 
   await expect(scratch.getByTestId('out-of-book')).toContainText('Out of book after');
 });
 
+test('duplicate a course without notes: the moves stay, the text goes', async ({ page }) => {
+  await newCourse(page, 'With notes', '1.d4');
+  await play(newMoveRow(page).getByTestId('row-board'), ['g8f6', 'c2c4']);
+  await newMoveRow(page).getByTestId('add-line').click();
+  const nf6 = row(page, 'Nf6');
+  await nf6
+    .getByTestId('position-note')
+    .getByRole('button', { name: /add a note|plans/i })
+    .click();
+  await nf6.getByTestId('note-textarea').fill('Indian defences.');
+  await nf6.getByTestId('note-textarea').press('Escape');
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+
+  await page.goto('/');
+  await page.getByTestId('tile-menu').click();
+  await page.getByTestId('duplicate-moves').click();
+  const copy = page.getByTestId('course-tile').filter({ hasText: 'With notes (moves only)' });
+  await expect(copy).toBeVisible();
+  await copy.getByText('With notes (moves only)').click();
+  await expect(row(page, 'Nf6')).toBeVisible();
+  await expect(row(page, 'Nf6').getByTestId('position-note')).not.toContainText('Indian defences.');
+  await row(page, 'Nf6').getByTestId('row-header').click();
+  await expect(page.getByTestId('breadcrumb')).toContainText('2. c4');
+});
+
 test('export and re-import a .outpost.json gives an identical course', async ({ page }) => {
   await newCourse(page, 'Roundtrip', '1.e4', 'black');
   await play(newMoveRow(page).getByTestId('row-board'), ['c7c5', 'g1f3', 'd7d6'], 'black');

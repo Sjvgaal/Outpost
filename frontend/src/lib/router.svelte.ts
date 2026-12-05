@@ -8,6 +8,7 @@
  *   #/ideas, #/idea/<title>     idea notes ([[wikilinks]] point here)
  *   #/search/<query>            search across all notes, tags and ideas
  *   #/settings, #/settings/<section>  all settings (sections: appearance, course, engine, accounts, account)
+ *   #/analysis                              free analysis board
  *   #/tree                                  opening tree (last source)
  *   #/tree/me/<color>/<uci>.<uci>           your games as White or Black
  *   #/tree/course/<id>/<uci>.<uci>          a course with your games (moves from the course root)
@@ -22,6 +23,7 @@ export type Route =
   | { name: 'idea'; title: string }
   | { name: 'search'; query: string }
   | { name: 'settings'; section: string }
+  | { name: 'analysis' }
   | { name: 'tree'; source?: TreeSource; color: 'white' | 'black'; path: string[] };
 
 /** What an opening tree shows: your games, a course (with your games), or a scouted player. */
@@ -53,6 +55,7 @@ function parse(hash: string): Route {
   if (parts[0] === 'games') return { name: 'games' };
   if (parts[0] === 'settings') return { name: 'settings', section: parts[1] ?? '' };
   if (parts[0] === 'tree') return parseTree(parts);
+  if (parts[0] === 'analysis') return { name: 'analysis' };
   if (parts[0] === 'ideas') return { name: 'ideas' };
   if (parts[0] === 'idea' && parts[1]) return { name: 'idea', title: decodeURIComponent(parts.slice(1).join('/')) };
   if (parts[0] === 'search') return { name: 'search', query: decodeURIComponent(parts.slice(1).join('/')) };
@@ -87,6 +90,7 @@ export const router = new Router();
 export const libraryHref = () => '#/';
 export const gamesHref = () => '#/games';
 export const ideasHref = () => '#/ideas';
+export const analysisHref = () => '#/analysis';
 export const settingsHref = (section = '') => `#/settings${section ? `/${section}` : ''}`;
 /** Opening tree: with no source, the last one used. */
 export function treeHref(

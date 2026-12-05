@@ -22,6 +22,8 @@ import {
   lichessAnalysisUrl,
   transpositionMoves,
   lineNotes,
+  duplicateWithoutNotes,
+  edgesFrom as edgesOf,
 } from '../../src/core/course';
 import { isTransposition, parseSanLine, positionFromKey } from '../../src/core';
 import { addSan, keyAfterSan } from './helpers';
@@ -183,6 +185,39 @@ describe('deleteEdge', () => {
     addSan(c, 'd5');
     deleteEdge(c, rootKey(c), 'g8f6');
     expect(mainEdge(c, rootKey(c))).toMatchObject({ san: 'd5', main: true });
+  });
+});
+
+describe('duplicateWithoutNotes', () => {
+  it('keeps the moves, main moves and tags, and drops every note and saved analysis', () => {
+    const c = d4Course();
+    addSan(c, 'Nf6 c4 e6');
+    addSan(c, 'd5 c4');
+    const root = rootKey(c);
+    const nf6 = keyAfterSan(root, 'Nf6');
+    setPositionNote(c, root, 'Queen pawn.');
+    setPositionNote(c, nf6, 'Indian defences.');
+    setPositionTags(c, nf6, ['critical']);
+    setEdgeNote(c, root, edgesOf(c, root)[0]!.uci, 'Most popular.');
+    setMainMove(c, root, edgesOf(c, root)[1]!.uci);
+    c.analyses.push({ id: 'a', fromKey: nf6, title: 'Mine', pgn: '1. c4 *', createdAt: '', updatedAt: '' });
+
+    const copy = duplicateWithoutNotes(c);
+    expect(copy.id).not.toBe(c.id);
+    expect(copy.title).toBe('1.d4 Repertoire (moves only)');
+    expect(reachableKeys(copy)).toEqual(reachableKeys(c));
+    expect(mainEdge(copy, root)?.san).toBe('d5');
+    expect(copy.positions[root]).toBeUndefined();
+    expect(copy.positions[nf6]).toMatchObject({ note: '', tags: ['critical'] });
+    expect(
+      Object.values(copy.edges)
+        .flat()
+        .every((e) => e.note === ''),
+    ).toBe(true);
+    expect(copy.analyses).toEqual([]);
+    // The original is untouched.
+    expect(getPosition(c, nf6)?.note).toBe('Indian defences.');
+    expect(edgesOf(c, root)[0]!.note).toBe('Most popular.');
   });
 });
 
